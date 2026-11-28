@@ -1,0 +1,14 @@
+# .gitignore - CafeTrack (Hito #3)
+# Credenciales reales de la base de datos: NUNCA se suben al repositorio.
+# En su lugar se entrega config/config.example.php con valores ficticios.
+config/config.php
+
+# Registros de errores (error_log) y respaldos temporales de la BD
+*.log
+*.sql.bak
+
+# Archivos del sistema operativo y del editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
