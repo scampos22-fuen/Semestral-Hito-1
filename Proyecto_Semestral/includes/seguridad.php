@@ -1,5 +1,6 @@
 <?php
 defined('ACCESO') or die('Acceso denegado');
+require_once __DIR__ . '/errores.php';
 require_once __DIR__ . '/funciones.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -48,6 +49,29 @@ function requerir_rol(array $roles): array
         acceso_denegado();
     }
     return $u;
+}
+
+// Acciones que modifican datos (eliminar) SOLO por POST. Si alguien abre la
+// URL con GET (un enlace, un <img src>, la barra de direcciones), no se borra
+// nada: se responde 405 Method Not Allowed con un mensaje amigable.
+function exigir_post(string $volver): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        return;
+    }
+    http_response_code(405);
+    header('Allow: POST');
+    $titulo = 'CafeTrack - Acción no permitida';
+    $descripcion = 'Esta acción solo se permite mediante un formulario.';
+    require __DIR__ . '/encabezado.php';
+    echo '<main class="eq04-contenedor"><section class="eq04-seccion">'
+        . '<h2>Acción no permitida</h2>'
+        . '<p class="eq04-errores" role="alert">Por seguridad, los registros solo se eliminan con el botón '
+        . '<strong>Eliminar</strong> del listado y después de confirmar. No se borró ningún dato.</p>'
+        . '<p><a href="' . htmlspecialchars($volver, ENT_QUOTES, 'UTF-8') . '">Volver al listado</a></p>'
+        . '</section></main>';
+    require __DIR__ . '/pie.php';
+    exit;
 }
 
 // Respuesta 403 con un mensaje genérico (sin detalles internos)

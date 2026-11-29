@@ -1,5 +1,6 @@
 <?php
 defined('ACCESO') or die('Acceso denegado');
+require_once __DIR__ . '/../includes/errores.php';
 
 /*
  * Conexion: centraliza el acceso a MySQL con PDO.
@@ -48,10 +49,12 @@ class Conexion
         return self::$pdo;
     }
 
-    // Mensaje genérico para el usuario: sin datos técnicos.
+    // Mensaje genérico para el usuario: sin datos técnicos (ni host, ni
+    // usuario, ni el texto de la PDOException). Página 503 con el diseño
+    // del sitio, generada por includes/errores.php.
     private static function falla(): void
     {
-        http_response_code(503);
-        exit('No fue posible conectar con el sistema. Intente de nuevo más tarde.');
+        pagina_error(503, 'Servicio no disponible',
+            'No fue posible conectar con el sistema. Intente de nuevo más tarde.');
     }
 }
