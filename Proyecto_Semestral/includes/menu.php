@@ -18,6 +18,7 @@
     <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
 <?php endif; ?>
 <?php if ($rol === "admin"): ?>
+    <li><a href="reporte.php" class="eq04-nav-enlace">Reporte</a></li>
     <li><a href="auditoria.php" class="eq04-nav-enlace">Auditoría</a></li>
 <?php endif; ?>
 <?php if ($rol !== "visitante"): ?>

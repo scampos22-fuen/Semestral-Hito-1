@@ -113,57 +113,36 @@ class PedidoBD
         return 'PED-' . $stmt->fetchColumn();
     }
 
-    // INSERTAR: el pedido y su línea de detalle se guardan en una
-    // TRANSACCIÓN (o se guardan las dos tablas o ninguna).
+    // INSERTAR: se delega al procedimiento almacenado sp_registrar_pedido
+    // (sql/procedimientos.sql), que guarda pedido + detalle y descuenta el
+    // stock dentro de una TRANSACCIÓN con COMMIT / ROLLBACK.
+    // Se invoca con CALL y parámetros preparados (nada se concatena).
     public static function insertar(Pedido $p, int $idUsuario, int $idProducto): int
     {
-        $pdo = Conexion::obtener();
+        $stmt = Conexion::obtener()->prepare(
+            'CALL sp_registrar_pedido(:codigo, :usuario, :producto, :cantidad,
+                                      :modalidad, :telefono, :mesa, :hora, :alergias)'
+        );
         try {
-            $pdo->beginTransaction();
-
-            // Precio actual del producto (se guarda como precio histórico)
-            $stmt = $pdo->prepare('SELECT precio FROM productos WHERE id_producto = :id AND activo = 1');
-            $stmt->execute([':id' => $idProducto]);
-            $precio = $stmt->fetchColumn();
-            if ($precio === false) {
-                throw new InvalidArgumentException('El producto seleccionado no está disponible.');
-            }
-
-            $stmt = $pdo->prepare(
-                'INSERT INTO pedidos (codigo, id_usuario, modalidad, telefono_contacto, mesa,
-                                      hora_retiro, estado, alergias)
-                 VALUES (:codigo, :usuario, :modalidad, :telefono, :mesa, :hora, :estado, :alergias)'
-            );
             $stmt->execute([
                 ':codigo'    => $p->getId(),
                 ':usuario'   => $idUsuario,
+                ':producto'  => $idProducto,
+                ':cantidad'  => $p->getCantidad(),
                 ':modalidad' => $p->getModalidad(),
                 ':telefono'  => $p->getTelefono(),
                 ':mesa'      => $p->getMesa(),
                 ':hora'      => $p->getHoraRetiro(),
-                ':estado'    => $p->getEstado(),
-                ':alergias'  => $p->getAlergias() !== '' ? $p->getAlergias() : null,
+                ':alergias'  => $p->getAlergias(),
             ]);
-            $idPedido = (int) $pdo->lastInsertId();
-
-            $stmt = $pdo->prepare(
-                'INSERT INTO pedido_detalle (id_pedido, id_producto, cantidad, precio_unitario)
-                 VALUES (:pedido, :producto, :cantidad, :precio)'
-            );
-            $stmt->execute([
-                ':pedido'   => $idPedido,
-                ':producto' => $idProducto,
-                ':cantidad' => $p->getCantidad(),
-                ':precio'   => $precio,
-            ]);
-
-            $pdo->commit();
+            $idPedido = (int) $stmt->fetchColumn();
+            $stmt->closeCursor();   // libera el resultado del CALL
             return $idPedido;
-        } catch (InvalidArgumentException $e) {
-            $pdo->rollBack();
-            throw $e;
         } catch (PDOException $e) {
-            $pdo->rollBack();
+            // SQLSTATE 45000 = mensaje propio del procedimiento (SIGNAL), seguro de mostrar
+            if (($e->errorInfo[0] ?? '') === '45000') {
+                throw new InvalidArgumentException((string) $e->errorInfo[2]);
+            }
             error_log('CafeTrack - PedidoBD::insertar: ' . $e->getMessage());
             throw new RuntimeException('No fue posible registrar el pedido. Intente de nuevo.');
         }
@@ -193,6 +172,17 @@ class PedidoBD
             error_log('CafeTrack - PedidoBD::actualizar: ' . $e->getMessage());
             throw new RuntimeException('No fue posible actualizar el pedido. Intente de nuevo.');
         }
+    }
+
+    // REPORTE: procedimiento almacenado sp_resumen_ventas con dos fechas
+    // ('AAAA-MM-DD') pasadas como parámetros preparados.
+    public static function resumenVentas(string $desde, string $hasta): array
+    {
+        $stmt = Conexion::obtener()->prepare('CALL sp_resumen_ventas(:desde, :hasta)');
+        $stmt->execute([':desde' => $desde, ':hasta' => $hasta]);
+        $filas = $stmt->fetchAll();
+        $stmt->closeCursor();
+        return $filas;
     }
 
     // ELIMINAR: sus líneas en pedido_detalle se borran solas (ON DELETE CASCADE)
