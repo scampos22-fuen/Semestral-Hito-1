@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/funciones.php";
+require_once __DIR__ . "/csrf.php";
 $titulo = $titulo ?? "CafeTrack UTP";
 $descripcion = $descripcion ?? "CafeTrack - Gestión de pedidos de la cafetería universitaria.";
 ?>

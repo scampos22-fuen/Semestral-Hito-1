@@ -16,5 +16,14 @@
     <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
     <li><a href="panel.php" class="eq04-nav-enlace">Panel Cocina</a></li>
 <?php endif; ?>
+<?php if ($rol !== "visitante"): ?>
+    <li>
+      <!-- Cerrar sesión por POST con token CSRF -->
+      <form action="logout.php" method="post" style="display:inline">
+        <?php echo csrf_campo(); ?>
+        <button type="submit" class="eq04-nav-enlace">Cerrar Sesión</button>
+      </form>
+    </li>
+<?php endif; ?>
   </ul>
 </nav>
