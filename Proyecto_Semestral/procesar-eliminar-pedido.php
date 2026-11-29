@@ -1,0 +1,32 @@
+<?php
+define('ACCESO', true);
+require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/clases/PedidoBD.php';
+
+// Eliminar solo por POST: abrir esta URL con GET no borra nada
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirigir('principal-listado.php');
+}
+
+if (!csrf_valido($_POST['csrf'] ?? null)) {
+    $_SESSION['errores'] = ['Solicitud no válida. Recarga la página e intenta de nuevo.'];
+    redirigir('principal-listado.php');
+}
+
+$id = filter_input(INPUT_POST, 'id_pedido', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$id) {
+    $_SESSION['errores'] = ['Pedido no válido.'];
+    redirigir('principal-listado.php');
+}
+
+try {
+    if (PedidoBD::eliminar($id)) {
+        $_SESSION['mensaje'] = 'Pedido eliminado correctamente.';
+    } else {
+        $_SESSION['errores'] = ['El pedido ya no existe.'];
+    }
+} catch (RuntimeException $e) {
+    $_SESSION['errores'] = [$e->getMessage()];
+}
+redirigir('principal-listado.php');
