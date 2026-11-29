@@ -17,7 +17,7 @@ class PedidoBD
     public static function listar(?int $idUsuario = null): array
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.fecha, p.modalidad,
-                       p.telefono_contacto, p.mesa, p.hora_retiro, p.estado,
+                       p.telefono_contacto, p.mesa, p.hora_retiro, p.estado, p.prioridad,
                        u.nombre AS cliente,
                        GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
                                     ORDER BY pr.nombre SEPARATOR ', ') AS detalle,
@@ -37,12 +37,14 @@ class PedidoBD
         return $stmt->fetchAll();
     }
 
-    // Cola de cocina: pedidos que todavía no se entregan ni se cancelan,
-    // ordenados por hora de retiro.
+    // Cola de cocina: pedidos que todavía no se entregan ni se cancelan.
+    // CAMBIO DE REQUERIMIENTO (semana 15): primero los URGENTES y luego,
+    // dentro de cada grupo, por hora de retiro. Ej.: un urgente de las 13:30
+    // aparece antes que uno normal de las 11:45.
     public static function colaCocina(): array
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.modalidad, p.telefono_contacto, p.mesa,
-                       p.hora_retiro, p.estado, p.alergias, u.cedula,
+                       p.hora_retiro, p.estado, p.prioridad, p.alergias, u.cedula,
                        GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
                                     ORDER BY pr.nombre SEPARATOR ', ') AS detalle
                   FROM pedidos p
@@ -51,7 +53,8 @@ class PedidoBD
                   LEFT JOIN productos pr     ON pr.id_producto = d.id_producto
                  WHERE p.estado IN ('Pendiente', 'En preparación', 'Listo')
                  GROUP BY p.id_pedido
-                 ORDER BY p.hora_retiro, p.codigo";
+                 ORDER BY CASE WHEN p.prioridad = 'urgente' THEN 0 ELSE 1 END,
+                          p.hora_retiro, p.codigo";
         $stmt = Conexion::obtener()->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();
@@ -121,7 +124,7 @@ class PedidoBD
     {
         $stmt = Conexion::obtener()->prepare(
             'CALL sp_registrar_pedido(:codigo, :usuario, :producto, :cantidad,
-                                      :modalidad, :telefono, :mesa, :hora, :alergias)'
+                                      :modalidad, :telefono, :mesa, :hora, :alergias, :prioridad)'
         );
         try {
             $stmt->execute([
@@ -134,6 +137,7 @@ class PedidoBD
                 ':mesa'      => $p->getMesa(),
                 ':hora'      => $p->getHoraRetiro(),
                 ':alergias'  => $p->getAlergias(),
+                ':prioridad' => $p->getPrioridad(),
             ]);
             $idPedido = (int) $stmt->fetchColumn();
             $stmt->closeCursor();   // libera el resultado del CALL
@@ -155,7 +159,7 @@ class PedidoBD
         $stmt = Conexion::obtener()->prepare(
             'UPDATE pedidos
                 SET modalidad = :modalidad, telefono_contacto = :telefono, mesa = :mesa,
-                    hora_retiro = :hora, estado = :estado, alergias = :alergias
+                    hora_retiro = :hora, estado = :estado, prioridad = :prioridad, alergias = :alergias
               WHERE id_pedido = :id'
         );
         try {
@@ -165,6 +169,7 @@ class PedidoBD
                 ':mesa'      => $p->getMesa(),
                 ':hora'      => $p->getHoraRetiro(),
                 ':estado'    => $p->getEstado(),
+                ':prioridad' => $p->getPrioridad(),
                 ':alergias'  => $p->getAlergias() !== '' ? $p->getAlergias() : null,
                 ':id'        => $id,
             ]);

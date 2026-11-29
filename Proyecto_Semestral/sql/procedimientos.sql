@@ -41,7 +41,8 @@ CREATE PROCEDURE sp_registrar_pedido(
     IN p_telefono    VARCHAR(8),
     IN p_mesa        TINYINT UNSIGNED,
     IN p_hora        TIME,
-    IN p_alergias    VARCHAR(200)
+    IN p_alergias    VARCHAR(200),
+    IN p_prioridad   VARCHAR(10)     -- cambio de requerimiento semana 15
 )
 BEGIN
     DECLARE v_precio    DECIMAL(5,2);
@@ -77,9 +78,9 @@ BEGIN
         END IF;
 
         INSERT INTO pedidos (codigo, id_usuario, modalidad, telefono_contacto, mesa,
-                             hora_retiro, estado, alergias)
+                             hora_retiro, estado, prioridad, alergias)
         VALUES (p_codigo, p_id_usuario, p_modalidad, p_telefono, p_mesa,
-                p_hora, 'Pendiente', NULLIF(p_alergias, ''));
+                p_hora, 'Pendiente', COALESCE(p_prioridad, 'normal'), NULLIF(p_alergias, ''));
 
         SET v_id_pedido = LAST_INSERT_ID();
 

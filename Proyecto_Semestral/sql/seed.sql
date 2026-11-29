@@ -93,3 +93,11 @@ INSERT INTO pedido_detalle (id_pedido, id_producto, cantidad, precio_unitario) V
     (3, 2, 1, 2.75),   -- PED-3103: Arroz con pollo x1
     (4, 3, 3, 2.25),   -- PED-3104: Sopa del día x3
     (5, 7, 1, 3.00);   -- PED-3105: Sándwich vegetariano x1
+
+-- ---------------------------------------------------------------------
+-- CAMBIO DE REQUERIMIENTO (semana 15): prioridad de los pedidos.
+-- La columna prioridad nace con DEFAULT 'normal'; se marca como urgente
+-- PED-3103 (retiro 13:30) para la prueba obligatoria: debe aparecer en la
+-- cola de cocina ANTES que PED-3102 (normal, retiro 11:45).
+-- ---------------------------------------------------------------------
+UPDATE pedidos SET prioridad = 'urgente' WHERE codigo = 'PED-3103';

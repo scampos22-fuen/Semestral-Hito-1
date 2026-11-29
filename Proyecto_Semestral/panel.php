@@ -19,9 +19,10 @@ require_once __DIR__ . "/includes/encabezado.php";
       <?php mostrar_mensajes(); ?>
 
       <table class="eq04-tabla">
-        <caption>Cola de Preparación y Despacho (<?php echo count($cola); ?>)</caption>
+        <caption>Cola de Preparación y Despacho (<?php echo count($cola); ?>) · urgentes primero, luego por hora de retiro</caption>
         <thead>
           <tr>
+            <th scope="col">Prioridad</th>
             <th scope="col"># Orden</th>
             <th scope="col">Cliente ID</th>
             <th scope="col">Detalle</th>
@@ -34,7 +35,7 @@ require_once __DIR__ . "/includes/encabezado.php";
         </thead>
         <tbody>
 <?php if (!$cola): ?>
-          <tr><td colspan="8">No hay pedidos pendientes.</td></tr>
+          <tr><td colspan="9">No hay pedidos pendientes.</td></tr>
 <?php endif; ?>
 <?php foreach ($cola as $p): ?>
 <?php
@@ -42,6 +43,7 @@ require_once __DIR__ . "/includes/encabezado.php";
     $clase = $p["estado"] === "Listo" ? "eq04-insignia-disponible" : "eq04-insignia-alerta";
 ?>
           <tr>
+            <td><?php if ($p["prioridad"] === "urgente"): ?><strong class="eq04-insignia-alerta">URGENTE</strong><?php else: ?>Normal<?php endif; ?></td>
             <td><?php echo sanear($p["codigo"]); ?></td>
             <td><?php echo sanear($p["cedula"]); ?></td>
             <td><?php echo sanear((string) $p["detalle"]); ?></td>

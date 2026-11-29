@@ -34,6 +34,7 @@ $valores = [
     "mesa"                   => $old["mesa"] ?? $pedido["mesa"] ?? "",
     "hora_retiro"            => $old["hora_retiro"] ?? (isset($pedido["hora_retiro"]) ? substr($pedido["hora_retiro"], 0, 5) : ""),
     "estado"                 => $old["estado"] ?? $pedido["estado"] ?? "Pendiente",
+    "prioridad"              => $old["prioridad"] ?? $pedido["prioridad"] ?? "normal",
     "alergias_restricciones" => $old["alergias_restricciones"] ?? $pedido["alergias"] ?? "",
 ];
 $v = fn(string $campo) => sanear((string) $valores[$campo]);
@@ -133,6 +134,18 @@ require_once __DIR__ . "/includes/encabezado.php";
             <select id="estado" name="estado" class="eq04-select" required>
 <?php foreach (Pedido::ESTADOS as $e): ?>
               <option value="<?php echo sanear($e); ?>"<?php echo $e === $valores["estado"] ? " selected" : ""; ?>><?php echo sanear($e); ?></option>
+<?php endforeach; ?>
+            </select>
+          </div>
+<?php endif; ?>
+
+<?php if ($esPersonal): ?>
+          <!-- CAMBIO DE REQUERIMIENTO (SEMANA 15): solo cocina y admin fijan la prioridad -->
+          <div class="eq04-grupo-campo">
+            <label for="prioridad" class="eq04-label">Prioridad:</label>
+            <select id="prioridad" name="prioridad" class="eq04-select" required>
+<?php foreach (Pedido::PRIORIDADES as $pr): ?>
+              <option value="<?php echo sanear($pr); ?>"<?php echo $pr === $valores["prioridad"] ? " selected" : ""; ?>><?php echo sanear(ucfirst($pr)); ?></option>
 <?php endforeach; ?>
             </select>
           </div>

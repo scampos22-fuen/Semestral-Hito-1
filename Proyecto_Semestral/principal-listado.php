@@ -60,7 +60,7 @@ $res = paginar(PedidoBD::listar($esPersonal ? null : $yo['id']), $pagina, 5);
             <td><?php echo sanear((string) $p["detalle"]); ?></td>
             <td><?php echo sanear($p["modalidad"] . " (" . $contacto . ")"); ?></td>
             <td><?php echo sanear(substr($p["hora_retiro"], 0, 5)); ?></td>
-            <td><span class="<?php echo $clase; ?>"><?php echo sanear($p["estado"]); ?></span></td>
+            <td><span class="<?php echo $clase; ?>"><?php echo sanear($p["estado"]); ?></span><?php echo $p["prioridad"] === "urgente" ? " <strong>(urgente)</strong>" : ""; ?></td>
             <td>$<?php echo number_format((float) $p["total"], 2); ?></td>
             <td>
               <a href="principal-detalle.php?id=<?php echo (int) $p["id_pedido"]; ?>">Ver</a>

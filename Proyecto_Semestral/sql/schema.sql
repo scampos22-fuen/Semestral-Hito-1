@@ -243,3 +243,19 @@ CREATE TABLE auditoria (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 CREATE INDEX ix_auditoria_fecha ON auditoria (fecha_hora);
+
+-- =====================================================================
+-- CAMBIO DE REQUERIMIENTO (semana 15, dictado en clase):
+--   "Los pedidos tienen prioridad (normal o urgente) y la cola de cocina
+--    se ordena primero por urgentes y luego por hora de retiro."
+--
+-- Se agrega con ALTER TABLE (como se haría en una base ya en uso).
+-- Para aplicarlo a una base existente SIN borrar datos, usar
+-- sql/cambio_requerimiento.sql.
+-- =====================================================================
+ALTER TABLE pedidos
+    ADD COLUMN prioridad VARCHAR(10) NOT NULL DEFAULT 'normal' AFTER estado,
+    ADD CONSTRAINT ck_pedidos_prioridad CHECK (prioridad IN ('normal', 'urgente'));
+
+-- Índice para la consulta de la cola de cocina (prioridad + hora de retiro)
+CREATE INDEX ix_pedidos_cola ON pedidos (prioridad, hora_retiro);

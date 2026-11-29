@@ -47,6 +47,9 @@ $mesa_txt     = Validador::texto($_POST, "mesa");
 $hora         = Validador::texto($_POST, "hora_retiro");
 $estado       = Validador::texto($_POST, "estado");
 $alergias     = Validador::texto($_POST, "alergias_restricciones");
+// Cambio de requerimiento (semana 15): solo cocina y admin fijan la prioridad;
+// en los pedidos de un cliente se ignora lo que envíe y queda 'normal'.
+$prioridad    = $esPersonal ? Validador::texto($_POST, "prioridad") : ($actual["prioridad"] ?? "normal");
 
 // Lista blanca: código del formulario => valor del sistema (campo especial)
 $modalidades = ["para_llevar" => "Para llevar", "comer_en_local" => "Local"];
@@ -71,6 +74,7 @@ $v->regla(
     "La hora de retiro debe estar entre 07:00 y 16:00."
 );
 $v->longitud("Alergias", $alergias, 0, 200);
+$v->listaBlanca("Prioridad", $prioridad, Pedido::PRIORIDADES);
 $errores = $v->errores();
 
 $idCliente = null;
@@ -101,11 +105,12 @@ if (!$errores) {
                 $estado,
                 $alergias,
                 $modalidad === "Para llevar" ? $telefono : null,
-                $modalidad === "Local" ? (int) $mesa_txt : null
+                $modalidad === "Local" ? (int) $mesa_txt : null,
+                $prioridad
             );
             PedidoBD::actualizar($id, $pedido);
             Auditoria::registrar(Auditoria::ACTUALIZAR, "pedidos", $id,
-                "Pedido " . $pedido->getId() . ": estado " . $pedido->getEstado());
+                "Pedido " . $pedido->getId() . ": estado " . $pedido->getEstado() . ", prioridad " . $pedido->getPrioridad());
             $_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " actualizado correctamente.";
         } else {
             $pedido = new Pedido(
@@ -119,7 +124,8 @@ if (!$errores) {
                 "Pendiente",
                 $alergias,
                 $modalidad === "Para llevar" ? $telefono : null,
-                $modalidad === "Local" ? (int) $mesa_txt : null
+                $modalidad === "Local" ? (int) $mesa_txt : null,
+                $prioridad
             );
             $idNuevo = PedidoBD::insertar($pedido, $idCliente, (int) $producto_id);
             Auditoria::registrar(Auditoria::INSERTAR, "pedidos", $idNuevo, "Pedido " . $pedido->getId());
@@ -142,6 +148,7 @@ $_SESSION["old"] = [
     "mesa"                   => $mesa_txt,
     "hora_retiro"            => $hora,
     "estado"                 => $estado,
+    "prioridad"              => $prioridad,
     "alergias_restricciones" => $alergias,
 ];
 redirigir($volver);

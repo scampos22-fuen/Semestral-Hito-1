@@ -77,10 +77,11 @@
 | `pedidos` | `mesa` | `TINYINT UNSIGNED` | `NULL`, `CHECK BETWEEN 1 AND 30` | Mesa asignada; obligatoria solo si la modalidad es `Local`. |
 | `pedidos` | `hora_retiro` | `TIME` | `NOT NULL`, `CHECK BETWEEN '07:00:00' AND '16:00:00'` | **Regla de negocio:** hora programada de retiro. |
 | `pedidos` | `estado` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'Pendiente'`, `CHECK IN ('Pendiente','En preparación','Listo','Entregado','Cancelado')` | Estado del pedido (mismos valores que `Pedido::ESTADOS`). |
+| `pedidos` | `prioridad` | `VARCHAR(10)` | `NOT NULL`, `DEFAULT 'normal'`, `CHECK IN ('normal','urgente')` | **Cambio de requerimiento (semana 15):** prioridad del pedido. La cola de cocina muestra primero los urgentes y luego ordena por hora de retiro. Solo cocina y admin la pueden fijar. Se agregó con `ALTER TABLE`. |
 | `pedidos` | `alergias` | `VARCHAR(200)` | `NULL` | Alergias o restricciones del cliente (cambio de requerimiento del Hito #1). |
 | `pedidos` | `actualizado_en` | `DATETIME` | `NULL`, `ON UPDATE CURRENT_TIMESTAMP` | Última modificación del pedido. |
 
-Índices adicionales: `ix_pedidos_fecha (fecha)` y `ix_pedidos_filtro (modalidad, estado)` para el listado, el filtro y la paginación.
+Índices adicionales: `ix_pedidos_fecha (fecha)` y `ix_pedidos_filtro (modalidad, estado)` para el listado, el filtro y la paginación; `ix_pedidos_cola (prioridad, hora_retiro)` para la cola de cocina.
 
 ## 6. `pedido_detalle` (intermedia N:M)
 
