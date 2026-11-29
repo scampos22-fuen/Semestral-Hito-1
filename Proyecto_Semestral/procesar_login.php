@@ -5,6 +5,7 @@ require_once __DIR__ . "/includes/funciones.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/clases/Validador.php";
 require_once __DIR__ . "/clases/UsuarioBD.php";
+require_once __DIR__ . "/clases/Auditoria.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     redirigir("login.php");
@@ -33,6 +34,9 @@ if ($v->esValido()) {
 
 // password_verify() compara la clave con el hash guardado por password_hash()
 if (!$usuario || !password_verify($clave, $usuario["clave_hash"])) {
+    // Se audita el intento fallido (sin guardar la contraseña escrita)
+    Auditoria::registrar(Auditoria::LOGIN_FALLIDO, "usuarios", $usuario ? (int) $usuario["id_usuario"] : null,
+        "Intento con el correo: " . $correo, $usuario ? (int) $usuario["id_usuario"] : null);
     $_SESSION["errores"]    = [$mensajeFallo];
     $_SESSION["old_correo"] = $correo;
     redirigir("login.php");
@@ -43,6 +47,7 @@ session_regenerate_id(true);
 $_SESSION["id_usuario"] = (int) $usuario["id_usuario"];
 $_SESSION["usuario"]    = $usuario["nombre"];
 $_SESSION["rol"]        = $usuario["rol"];
+Auditoria::registrar(Auditoria::INICIO_SESION, "usuarios", (int) $usuario["id_usuario"], "Inicio de sesión");
 
 $_SESSION["mensaje"] = "Bienvenido(a), " . $usuario["nombre"] . ".";
 redirigir("index.php");

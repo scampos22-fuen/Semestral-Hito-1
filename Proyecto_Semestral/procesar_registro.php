@@ -5,6 +5,7 @@ require_once __DIR__ . "/includes/funciones.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/clases/Validador.php";
 require_once __DIR__ . "/clases/UsuarioBD.php";
+require_once __DIR__ . "/clases/Auditoria.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     redirigir("registro.php");
@@ -32,7 +33,9 @@ if (!$errores) {
         // El registro público SIEMPRE crea clientes: los roles cocina y admin
         // no se pueden elegir desde el formulario (evita escalar privilegios).
         $usuario = new Usuario($nombre, $correo, $hash, "usuario");
-        UsuarioBD::insertar($usuario, $cedula);
+        $idNuevo = UsuarioBD::insertar($usuario, $cedula);
+        // El autor es el propio usuario nuevo (todavía no tiene sesión)
+        Auditoria::registrar(Auditoria::INSERTAR, "usuarios", $idNuevo, "Registro de cuenta de cliente", $idNuevo);
     } catch (InvalidArgumentException | RuntimeException $e) {
         $errores[] = $e->getMessage();
     }

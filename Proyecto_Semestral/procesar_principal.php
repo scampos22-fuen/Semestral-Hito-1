@@ -8,6 +8,7 @@ require_once __DIR__ . "/clases/PedidoBD.php";
 require_once __DIR__ . "/clases/ProductoBD.php";
 require_once __DIR__ . "/includes/seguridad.php";
 require_once __DIR__ . "/clases/UsuarioBD.php";
+require_once __DIR__ . "/clases/Auditoria.php";
 
 // Verificación de rol en el servidor en cada petición
 $yo = requerir_rol(ROLES_TODOS);
@@ -103,6 +104,8 @@ if (!$errores) {
                 $modalidad === "Local" ? (int) $mesa_txt : null
             );
             PedidoBD::actualizar($id, $pedido);
+            Auditoria::registrar(Auditoria::ACTUALIZAR, "pedidos", $id,
+                "Pedido " . $pedido->getId() . ": estado " . $pedido->getEstado());
             $_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " actualizado correctamente.";
         } else {
             $pedido = new Pedido(
@@ -118,7 +121,8 @@ if (!$errores) {
                 $modalidad === "Para llevar" ? $telefono : null,
                 $modalidad === "Local" ? (int) $mesa_txt : null
             );
-            PedidoBD::insertar($pedido, $idCliente, (int) $producto_id);
+            $idNuevo = PedidoBD::insertar($pedido, $idCliente, (int) $producto_id);
+            Auditoria::registrar(Auditoria::INSERTAR, "pedidos", $idNuevo, "Pedido " . $pedido->getId());
             $_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " registrado correctamente.";
         }
         redirigir("principal-listado.php");

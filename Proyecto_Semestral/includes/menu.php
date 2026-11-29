@@ -17,6 +17,9 @@
     <li><a href="panel.php" class="eq04-nav-enlace">Panel Cocina</a></li>
     <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
 <?php endif; ?>
+<?php if ($rol === "admin"): ?>
+    <li><a href="auditoria.php" class="eq04-nav-enlace">Auditoría</a></li>
+<?php endif; ?>
 <?php if ($rol !== "visitante"): ?>
     <li><a href="perfil.php" class="eq04-nav-enlace">Perfil</a></li>
 <?php endif; ?>
