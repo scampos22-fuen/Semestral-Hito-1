@@ -3,9 +3,17 @@ define('ACCESO' , true);
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/clases/PedidoBD.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
+require_once __DIR__ . '/includes/seguridad.php';
+
+// Cualquier usuario con sesión puede crear; solo cocina y admin editan
+$yo = requerir_rol(ROLES_TODOS);
+$esPersonal = in_array($yo['rol'], ROLES_PERSONAL, true);
 
 // Modo edición si llega ?id=N (entero); si no, es un pedido nuevo
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($id && !$esPersonal) {
+    acceso_denegado();
+}
 $pedido = $id ? PedidoBD::obtener($id) : null;
 if ($id && !$pedido) {
     $_SESSION["errores"] = ["El pedido solicitado no existe."];
@@ -26,6 +34,7 @@ $valores = [
     "mesa"                   => $old["mesa"] ?? $pedido["mesa"] ?? "",
     "hora_retiro"            => $old["hora_retiro"] ?? (isset($pedido["hora_retiro"]) ? substr($pedido["hora_retiro"], 0, 5) : ""),
     "estado"                 => $old["estado"] ?? $pedido["estado"] ?? "Pendiente",
+    "prioridad"              => $old["prioridad"] ?? $pedido["prioridad"] ?? "normal",
     "alergias_restricciones" => $old["alergias_restricciones"] ?? $pedido["alergias"] ?? "",
 ];
 $v = fn(string $campo) => sanear((string) $valores[$campo]);
@@ -59,12 +68,17 @@ require_once __DIR__ . "/includes/encabezado.php";
 <?php endforeach; ?>
           </p>
 <?php else: ?>
+<?php if (!$esPersonal): ?>
+          <!-- El cliente solo puede pedir a su nombre: la cédula se toma de su sesión -->
+          <p><strong>Cliente:</strong> <?php echo sanear($yo['nombre']); ?></p>
+<?php else: ?>
           <div class="eq04-grupo-campo">
             <label for="cedula_estudiante" class="eq04-label">Cédula o ID Estudiantil:</label>
             <input type="text" id="cedula_estudiante" name="cedula_estudiante" class="eq04-input"
                    required pattern="[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}" placeholder="8-999-9999" autocomplete="off"
                    value="<?php echo $v("cedula_estudiante"); ?>">
           </div>
+<?php endif; ?>
 
           <div class="eq04-grupo-campo">
             <label for="producto_id" class="eq04-label">Plato Seleccionado:</label>
@@ -120,6 +134,18 @@ require_once __DIR__ . "/includes/encabezado.php";
             <select id="estado" name="estado" class="eq04-select" required>
 <?php foreach (Pedido::ESTADOS as $e): ?>
               <option value="<?php echo sanear($e); ?>"<?php echo $e === $valores["estado"] ? " selected" : ""; ?>><?php echo sanear($e); ?></option>
+<?php endforeach; ?>
+            </select>
+          </div>
+<?php endif; ?>
+
+<?php if ($esPersonal): ?>
+          <!-- CAMBIO DE REQUERIMIENTO (SEMANA 15): solo cocina y admin fijan la prioridad -->
+          <div class="eq04-grupo-campo">
+            <label for="prioridad" class="eq04-label">Prioridad:</label>
+            <select id="prioridad" name="prioridad" class="eq04-select" required>
+<?php foreach (Pedido::PRIORIDADES as $pr): ?>
+              <option value="<?php echo sanear($pr); ?>"<?php echo $pr === $valores["prioridad"] ? " selected" : ""; ?>><?php echo sanear(ucfirst($pr)); ?></option>
 <?php endforeach; ?>
             </select>
           </div>

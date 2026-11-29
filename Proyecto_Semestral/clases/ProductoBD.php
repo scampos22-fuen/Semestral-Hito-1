@@ -15,15 +15,30 @@ class ProductoBD
     // Código de MySQL cuando se repite un valor UNIQUE
     private const ERROR_DUPLICADO = 1062;
 
+    // LISTA BLANCA para ORDER BY: los nombres de columna y la dirección NO se
+    // pueden pasar como parámetros preparados, así que solo se aceptan estas
+    // claves. Lo que envíe el usuario se usa como CLAVE del arreglo; al SQL
+    // solo llega el valor fijo escrito aquí.
+    public const ORDENES = [
+        'categoria' => 'c.nombre',
+        'nombre'    => 'p.nombre',
+        'precio'    => 'p.precio',
+        'stock'     => 'p.stock',
+    ];
+    public const DIRECCIONES = ['asc' => 'ASC', 'desc' => 'DESC'];
+
     // LISTAR (JOIN #1): muestra el nombre de la categoría en lugar de su id
-    public static function listar(): array
+    public static function listar(string $orden = 'categoria', string $dir = 'asc'): array
     {
+        $columna   = in_array($orden, array_keys(self::ORDENES), true) ? self::ORDENES[$orden] : 'c.nombre';
+        $direccion = in_array($dir, array_keys(self::DIRECCIONES), true) ? self::DIRECCIONES[$dir] : 'ASC';
+
         $sql = 'SELECT p.id_producto, p.nombre, p.precio, p.stock, p.info_alergenos,
                        c.nombre AS categoria
                   FROM productos p
                   JOIN categorias c ON c.id_categoria = p.id_categoria
                  WHERE p.activo = 1
-                 ORDER BY c.nombre, p.nombre';
+                 ORDER BY ' . $columna . ' ' . $direccion . ', p.nombre';
         $stmt = Conexion::obtener()->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();

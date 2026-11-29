@@ -4,6 +4,8 @@ class Pedido
 {
     public const MODALIDADES = ["Local", "Para llevar"];
     public const ESTADOS = ["Pendiente", "En preparación", "Listo", "Entregado", "Cancelado"];
+    // Cambio de requerimiento (semana 15)
+    public const PRIORIDADES = ["normal", "urgente"];
 
     private string $id;
     private string $fecha;
@@ -16,6 +18,7 @@ class Pedido
     private string $alergias;
     private ?string $telefono = null;
     private ?int $mesa = null;
+    private string $prioridad = "normal";
 
     public function __construct(
         string $id,
@@ -28,7 +31,8 @@ class Pedido
         string $estado = "Pendiente",
         string $alergias = "",
         ?string $telefono = null,
-        ?int $mesa = null
+        ?int $mesa = null,
+        string $prioridad = "normal"
     ) {
         $this->setId($id);
         $this->setFecha($fecha);
@@ -40,6 +44,7 @@ class Pedido
         $this->setEstado($estado);
         $this->setAlergias($alergias);
         $this->setContacto($telefono, $mesa);
+        $this->setPrioridad($prioridad);
     }
 
     public function getId(): string         { return $this->id; }
@@ -53,6 +58,7 @@ class Pedido
     public function getAlergias(): string   { return $this->alergias; }
     public function getTelefono(): ?string  { return $this->telefono; }
     public function getMesa(): ?int         { return $this->mesa; }
+    public function getPrioridad(): string  { return $this->prioridad; }
 
     public function setId(string $id): void
     {
@@ -129,6 +135,14 @@ class Pedido
             throw new InvalidArgumentException("Las alergias no pueden superar 200 caracteres.");
         }
         $this->alergias = $alergias;
+    }
+
+    public function setPrioridad(string $prioridad): void
+    {
+        if (!in_array($prioridad, self::PRIORIDADES, true)) {
+            throw new InvalidArgumentException("Prioridad no permitida.");
+        }
+        $this->prioridad = $prioridad;
     }
 
     // Campo especial: Para llevar exige teléfono; Local exige número de mesa.

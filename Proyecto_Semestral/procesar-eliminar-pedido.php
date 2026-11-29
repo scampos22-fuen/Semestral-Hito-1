@@ -2,7 +2,12 @@
 define('ACCESO', true);
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/PedidoBD.php';
+require_once __DIR__ . '/clases/Auditoria.php';
+
+// Solo el administrador puede eliminar pedidos (verificado en cada petición)
+requerir_rol(ROLES_ADMIN);
 
 // Eliminar solo por POST: abrir esta URL con GET no borra nada
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -22,6 +27,7 @@ if (!$id) {
 
 try {
     if (PedidoBD::eliminar($id)) {
+        Auditoria::registrar(Auditoria::ELIMINAR, 'pedidos', $id, 'Pedido eliminado (con su detalle)');
         $_SESSION['mensaje'] = 'Pedido eliminado correctamente.';
     } else {
         $_SESSION['errores'] = ['El pedido ya no existe.'];

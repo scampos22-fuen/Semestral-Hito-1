@@ -235,3 +235,45 @@ Proyecto_Semestral/
 
 * Sergio: verificar el rol en el servidor en cada página del CRUD (hoy no se verifica), auditoría, procedimientos y el cambio de prioridad (`ALTER TABLE` + `ORDER BY`).
 * Omar: pasar la paginación de `paginar()` a `LIMIT`/`OFFSET`, adaptar `buscar.php` y `filtrar.php` a la BD (todavía usan `datos_demo.php` y los estados viejos) y revisar la confirmación de borrado.
+
+## Sesión 3 — 29/11/2026 · Seguridad, roles, auditoría y procedimientos
+
+* **Participantes:** Sergio Ceballos (responsable de la Prioridad 3).
+* **Rama:** `sergio/repo` (creada desde `main` después del merge del PR de Francisco).
+
+**Qué se hizo:**
+
+1. **Autenticación contra MySQL:** `clases/UsuarioBD.php`, login con `password_verify()`, mensaje único "Correo o contraseña incorrectos", `session_regenerate_id(true)`, registro con `password_hash()` y `logout.php` (POST + CSRF, `session_destroy()` y borrado de la cookie).
+2. **Control de acceso en el servidor:** `includes/seguridad.php` con `requerir_rol()` al inicio de cada página y acción. Sin sesión redirige al login; con rol insuficiente responde 403. Matriz aplicada en `docs/auditoria_seguridad.md` (sección 5).
+3. **Auditoría:** `clases/Auditoria.php` registra INSERTAR / ACTUALIZAR / ELIMINAR de pedidos y productos, registro de usuarios, INICIO_SESION, CIERRE_SESION y LOGIN_FALLIDO. `auditoria.php` (solo admin) muestra las últimas acciones.
+4. **Procedimientos almacenados** (`sql/procedimientos.sql`): `sp_registrar_pedido`, con transacción (`START TRANSACTION` / `COMMIT` / `ROLLBACK` + `RESIGNAL`), stock y `FOR UPDATE`; y `sp_resumen_ventas`, reporte por fechas. Se invocan con `CALL` preparado desde `PedidoBD::insertar()` y `reporte.php`.
+5. **Inyección SQL y XSS:** revisión del 100 % de las consultas (21 sentencias preparadas, 0 concatenadas), lista blanca para el `ORDER BY` de productos y revisión de que toda salida pase por `sanear()`. Resultado en `docs/auditoria_seguridad.md`.
+6. **Cambio de requerimiento de la semana 15:** columna `prioridad` (`normal` / `urgente`) con `ALTER TABLE` en `schema.sql`, `UPDATE` en `seed.sql` (PED-3103 urgente), script `sql/cambio_requerimiento.sql` para bases ya instaladas y cola de cocina con `ORDER BY CASE WHEN prioridad = 'urgente' THEN 0 ELSE 1 END, hora_retiro`.
+
+**Decisiones tomadas:**
+
+* El registro público ya no deja elegir el rol (antes cualquiera podía registrarse como administrador): siempre crea clientes.
+* El cliente solo ve y crea **sus** pedidos: se ignora la cédula que envíe y el detalle de un pedido ajeno se responde como "no existe".
+* Solo cocina y admin fijan la prioridad; el pedido de un cliente siempre queda `normal`.
+* Un error al escribir en la auditoría no interrumpe la acción del usuario: queda en `error_log()`.
+* Los mensajes de `SIGNAL` del procedimiento (SQLSTATE 45000) sí se muestran al usuario porque son textos propios; cualquier otro error de MySQL se muestra genérico.
+
+**Problemas encontrados:**
+
+* `encabezado.php` no cargaba `csrf.php` y el botón "Cerrar sesión" del menú fallaba en páginas como `index.php`: se incluyó desde el encabezado.
+* Al reemplazar el método `insertar()` con un script, una ruta `/tmp` distinta entre Git Bash y PHP dejó el método vacío; se detectó al revisar el diff y se repuso antes del commit.
+* Algunas ediciones cambiaban los saltos de línea (CRLF ↔ LF) y el diff mostraba el archivo completo; se restauró el formato original de cada archivo.
+
+**Pruebas:**
+
+* Inyección `' OR '1'='1` en el login, en el `ORDER BY` y en las fechas del reporte: sin efecto.
+* Las 8 páginas y las 4 acciones POST, probadas con visitante, cliente, cocina y admin.
+* Auditoría con 12 acciones distintas.
+* `ROLLBACK` del procedimiento ante stock insuficiente, hora inválida y código duplicado.
+* **Prueba obligatoria del cambio:** el pedido urgente de las 13:30 (PED-3103) aparece antes que el normal de las 11:45 (PED-3102).
+
+**Pendiente (Prioridad 4, Omar):**
+
+* Pasar la paginación de `paginar()` a `LIMIT`/`OFFSET` y adaptar `buscar.php` y `filtrar.php` a la BD (todavía usan `datos_demo.php`).
+* Plan de pruebas de seguridad (12 casos con capturas) usando `docs/auditoria_seguridad.md` como base, respaldo con `mysqldump` e informe final.
+* Agregar a la instalación el paso `procedimientos.sql` (va después de `seed.sql`).

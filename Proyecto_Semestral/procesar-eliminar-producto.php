@@ -2,7 +2,12 @@
 define('ACCESO', true);
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
+require_once __DIR__ . '/clases/Auditoria.php';
+
+// Solo el administrador gestiona productos (verificado en cada petición)
+requerir_rol(ROLES_ADMIN);
 
 // Eliminar solo por POST: abrir esta URL con GET no borra nada
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -22,6 +27,7 @@ if (!$id) {
 
 try {
     if (ProductoBD::eliminar($id)) {
+        Auditoria::registrar(Auditoria::ELIMINAR, 'productos', $id, 'Producto eliminado');
         $_SESSION['mensaje'] = 'Producto eliminado correctamente.';
     } else {
         $_SESSION['errores'] = ['El producto ya no existe.'];

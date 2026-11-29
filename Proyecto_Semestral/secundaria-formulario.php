@@ -3,6 +3,10 @@ define('ACCESO' , true);
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
 require_once __DIR__ . '/clases/Categoria.php';
+require_once __DIR__ . '/includes/seguridad.php';
+
+// Solo el administrador crea o edita productos
+requerir_rol(ROLES_ADMIN);
 
 // Modo edición si llega ?id=N (entero); si no, es un registro nuevo
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

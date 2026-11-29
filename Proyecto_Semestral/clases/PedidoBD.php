@@ -12,10 +12,12 @@ class PedidoBD
 {
     // LISTAR (JOIN #2): reporte que usa la tabla intermedia pedido_detalle
     // para mostrar el cliente, los productos de cada pedido y su total.
-    public static function listar(): array
+    // $idUsuario: null = todos los pedidos (cocina/admin); un id = solo los
+    // pedidos de ese cliente (rol usuario).
+    public static function listar(?int $idUsuario = null): array
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.fecha, p.modalidad,
-                       p.telefono_contacto, p.mesa, p.hora_retiro, p.estado,
+                       p.telefono_contacto, p.mesa, p.hora_retiro, p.estado, p.prioridad,
                        u.nombre AS cliente,
                        GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
                                     ORDER BY pr.nombre SEPARATOR ', ') AS detalle,
@@ -24,8 +26,35 @@ class PedidoBD
                   JOIN usuarios u             ON u.id_usuario  = p.id_usuario
                   LEFT JOIN pedido_detalle d  ON d.id_pedido   = p.id_pedido
                   LEFT JOIN productos pr      ON pr.id_producto = d.id_producto
+                 WHERE (:todos = 1 OR p.id_usuario = :usuario)
                  GROUP BY p.id_pedido
                  ORDER BY p.fecha DESC, p.codigo DESC";
+        $stmt = Conexion::obtener()->prepare($sql);
+        $stmt->execute([
+            ':todos'   => $idUsuario === null ? 1 : 0,
+            ':usuario' => $idUsuario ?? 0,
+        ]);
+        return $stmt->fetchAll();
+    }
+
+    // Cola de cocina: pedidos que todavía no se entregan ni se cancelan.
+    // CAMBIO DE REQUERIMIENTO (semana 15): primero los URGENTES y luego,
+    // dentro de cada grupo, por hora de retiro. Ej.: un urgente de las 13:30
+    // aparece antes que uno normal de las 11:45.
+    public static function colaCocina(): array
+    {
+        $sql = "SELECT p.id_pedido, p.codigo, p.modalidad, p.telefono_contacto, p.mesa,
+                       p.hora_retiro, p.estado, p.prioridad, p.alergias, u.cedula,
+                       GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
+                                    ORDER BY pr.nombre SEPARATOR ', ') AS detalle
+                  FROM pedidos p
+                  JOIN usuarios u            ON u.id_usuario   = p.id_usuario
+                  LEFT JOIN pedido_detalle d ON d.id_pedido    = p.id_pedido
+                  LEFT JOIN productos pr     ON pr.id_producto = d.id_producto
+                 WHERE p.estado IN ('Pendiente', 'En preparación', 'Listo')
+                 GROUP BY p.id_pedido
+                 ORDER BY CASE WHEN p.prioridad = 'urgente' THEN 0 ELSE 1 END,
+                          p.hora_retiro, p.codigo";
         $stmt = Conexion::obtener()->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();
@@ -87,57 +116,37 @@ class PedidoBD
         return 'PED-' . $stmt->fetchColumn();
     }
 
-    // INSERTAR: el pedido y su línea de detalle se guardan en una
-    // TRANSACCIÓN (o se guardan las dos tablas o ninguna).
+    // INSERTAR: se delega al procedimiento almacenado sp_registrar_pedido
+    // (sql/procedimientos.sql), que guarda pedido + detalle y descuenta el
+    // stock dentro de una TRANSACCIÓN con COMMIT / ROLLBACK.
+    // Se invoca con CALL y parámetros preparados (nada se concatena).
     public static function insertar(Pedido $p, int $idUsuario, int $idProducto): int
     {
-        $pdo = Conexion::obtener();
+        $stmt = Conexion::obtener()->prepare(
+            'CALL sp_registrar_pedido(:codigo, :usuario, :producto, :cantidad,
+                                      :modalidad, :telefono, :mesa, :hora, :alergias, :prioridad)'
+        );
         try {
-            $pdo->beginTransaction();
-
-            // Precio actual del producto (se guarda como precio histórico)
-            $stmt = $pdo->prepare('SELECT precio FROM productos WHERE id_producto = :id AND activo = 1');
-            $stmt->execute([':id' => $idProducto]);
-            $precio = $stmt->fetchColumn();
-            if ($precio === false) {
-                throw new InvalidArgumentException('El producto seleccionado no está disponible.');
-            }
-
-            $stmt = $pdo->prepare(
-                'INSERT INTO pedidos (codigo, id_usuario, modalidad, telefono_contacto, mesa,
-                                      hora_retiro, estado, alergias)
-                 VALUES (:codigo, :usuario, :modalidad, :telefono, :mesa, :hora, :estado, :alergias)'
-            );
             $stmt->execute([
                 ':codigo'    => $p->getId(),
                 ':usuario'   => $idUsuario,
+                ':producto'  => $idProducto,
+                ':cantidad'  => $p->getCantidad(),
                 ':modalidad' => $p->getModalidad(),
                 ':telefono'  => $p->getTelefono(),
                 ':mesa'      => $p->getMesa(),
                 ':hora'      => $p->getHoraRetiro(),
-                ':estado'    => $p->getEstado(),
-                ':alergias'  => $p->getAlergias() !== '' ? $p->getAlergias() : null,
+                ':alergias'  => $p->getAlergias(),
+                ':prioridad' => $p->getPrioridad(),
             ]);
-            $idPedido = (int) $pdo->lastInsertId();
-
-            $stmt = $pdo->prepare(
-                'INSERT INTO pedido_detalle (id_pedido, id_producto, cantidad, precio_unitario)
-                 VALUES (:pedido, :producto, :cantidad, :precio)'
-            );
-            $stmt->execute([
-                ':pedido'   => $idPedido,
-                ':producto' => $idProducto,
-                ':cantidad' => $p->getCantidad(),
-                ':precio'   => $precio,
-            ]);
-
-            $pdo->commit();
+            $idPedido = (int) $stmt->fetchColumn();
+            $stmt->closeCursor();   // libera el resultado del CALL
             return $idPedido;
-        } catch (InvalidArgumentException $e) {
-            $pdo->rollBack();
-            throw $e;
         } catch (PDOException $e) {
-            $pdo->rollBack();
+            // SQLSTATE 45000 = mensaje propio del procedimiento (SIGNAL), seguro de mostrar
+            if (($e->errorInfo[0] ?? '') === '45000') {
+                throw new InvalidArgumentException((string) $e->errorInfo[2]);
+            }
             error_log('CafeTrack - PedidoBD::insertar: ' . $e->getMessage());
             throw new RuntimeException('No fue posible registrar el pedido. Intente de nuevo.');
         }
@@ -150,7 +159,7 @@ class PedidoBD
         $stmt = Conexion::obtener()->prepare(
             'UPDATE pedidos
                 SET modalidad = :modalidad, telefono_contacto = :telefono, mesa = :mesa,
-                    hora_retiro = :hora, estado = :estado, alergias = :alergias
+                    hora_retiro = :hora, estado = :estado, prioridad = :prioridad, alergias = :alergias
               WHERE id_pedido = :id'
         );
         try {
@@ -160,6 +169,7 @@ class PedidoBD
                 ':mesa'      => $p->getMesa(),
                 ':hora'      => $p->getHoraRetiro(),
                 ':estado'    => $p->getEstado(),
+                ':prioridad' => $p->getPrioridad(),
                 ':alergias'  => $p->getAlergias() !== '' ? $p->getAlergias() : null,
                 ':id'        => $id,
             ]);
@@ -167,6 +177,17 @@ class PedidoBD
             error_log('CafeTrack - PedidoBD::actualizar: ' . $e->getMessage());
             throw new RuntimeException('No fue posible actualizar el pedido. Intente de nuevo.');
         }
+    }
+
+    // REPORTE: procedimiento almacenado sp_resumen_ventas con dos fechas
+    // ('AAAA-MM-DD') pasadas como parámetros preparados.
+    public static function resumenVentas(string $desde, string $hasta): array
+    {
+        $stmt = Conexion::obtener()->prepare('CALL sp_resumen_ventas(:desde, :hasta)');
+        $stmt->execute([':desde' => $desde, ':hasta' => $hasta]);
+        $filas = $stmt->fetchAll();
+        $stmt->closeCursor();
+        return $filas;
     }
 
     // ELIMINAR: sus líneas en pedido_detalle se borran solas (ON DELETE CASCADE)

@@ -5,6 +5,11 @@ require_once __DIR__ . '/includes/funciones.php';
 require_once __DIR__ . '/clases/Validador.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
 require_once __DIR__ . '/clases/Categoria.php';
+require_once __DIR__ . '/includes/seguridad.php';
+require_once __DIR__ . '/clases/Auditoria.php';
+
+// Solo el administrador gestiona productos (verificado en cada petición)
+requerir_rol(ROLES_ADMIN);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     redirigir('secundaria-formulario.php');
@@ -42,9 +47,11 @@ if (!$errores) {
 
         if ($id) {
             ProductoBD::actualizar($id, $producto);
+            Auditoria::registrar(Auditoria::ACTUALIZAR, 'productos', $id, 'Producto: ' . $producto->getNombre());
             $_SESSION['mensaje'] = 'Producto actualizado correctamente.';
         } else {
-            ProductoBD::insertar($producto);
+            $idNuevo = ProductoBD::insertar($producto);
+            Auditoria::registrar(Auditoria::INSERTAR, 'productos', $idNuevo, 'Producto: ' . $producto->getNombre());
             $_SESSION['mensaje'] = 'Producto registrado correctamente.';
         }
         redirigir('productos-listado.php');

@@ -8,6 +8,7 @@ require_once __DIR__ . "/includes/encabezado.php";
   <main class="eq04-contenedor">
     <section class="eq04-seccion">
       <h2>Disponibilidad de Almuerzos en Tiempo Real</h2>
+      <?php mostrar_mensajes(); ?>
       <p>Evita filas revisando el inventario actualizado al instante por el personal de cocina.</p>
 
       <article>

@@ -1,5 +1,13 @@
 <?php
 define('ACCESO' , true);
+require_once __DIR__ . '/includes/seguridad.php';
+require_once __DIR__ . '/clases/PedidoBD.php';
+
+// Panel de cocina: solo personal de cocina y administrador
+requerir_rol(ROLES_PERSONAL);
+
+$cola = PedidoBD::colaCocina();
+
 $titulo = "CafeTrack - Panel de Despacho Cocina";
 $descripcion = "Panel de control de cocina y despacho para CafeTrack.";
 require_once __DIR__ . "/includes/encabezado.php";
@@ -8,39 +16,44 @@ require_once __DIR__ . "/includes/encabezado.php";
   <main class="eq04-contenedor">
     <section class="eq04-seccion">
       <h2>Gestión de Pedidos Recibidos</h2>
+      <?php mostrar_mensajes(); ?>
 
       <table class="eq04-tabla">
-        <caption>Cola de Preparación y Despacho</caption>
+        <caption>Cola de Preparación y Despacho (<?php echo count($cola); ?>) · urgentes primero, luego por hora de retiro</caption>
         <thead>
           <tr>
+            <th scope="col">Prioridad</th>
             <th scope="col"># Orden</th>
             <th scope="col">Cliente ID</th>
-            <th scope="col">Plato</th>
+            <th scope="col">Detalle</th>
             <th scope="col">Modalidad</th>
             <th scope="col">Hora Retiro</th>
             <th scope="col">Restricciones</th>
             <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
           </tr>
         </thead>
         <tbody>
+<?php if (!$cola): ?>
+          <tr><td colspan="9">No hay pedidos pendientes.</td></tr>
+<?php endif; ?>
+<?php foreach ($cola as $p): ?>
+<?php
+    $contacto = $p["modalidad"] === "Para llevar" ? "tel. " . $p["telefono_contacto"] : "mesa " . $p["mesa"];
+    $clase = $p["estado"] === "Listo" ? "eq04-insignia-disponible" : "eq04-insignia-alerta";
+?>
           <tr>
-            <td>#ORD-101</td>
-            <td>8-952-1234</td>
-            <td>Arroz con Pollo</td>
-            <td>Para llevar</td>
-            <td>12:15 PM</td>
-            <td>Sin cebolla</td>
-            <td><span class="eq04-insignia-alerta">En Preparación</span></td>
+            <td><?php if ($p["prioridad"] === "urgente"): ?><strong class="eq04-insignia-alerta">URGENTE</strong><?php else: ?>Normal<?php endif; ?></td>
+            <td><?php echo sanear($p["codigo"]); ?></td>
+            <td><?php echo sanear($p["cedula"]); ?></td>
+            <td><?php echo sanear((string) $p["detalle"]); ?></td>
+            <td><?php echo sanear($p["modalidad"] . " (" . $contacto . ")"); ?></td>
+            <td><?php echo sanear(substr($p["hora_retiro"], 0, 5)); ?></td>
+            <td><?php echo sanear($p["alergias"] ?? "") ?: "Ninguna"; ?></td>
+            <td><span class="<?php echo $clase; ?>"><?php echo sanear($p["estado"]); ?></span></td>
+            <td><a href="principal-formulario.php?id=<?php echo (int) $p["id_pedido"]; ?>">Cambiar estado</a></td>
           </tr>
-          <tr>
-            <td>#ORD-102</td>
-            <td>9-740-5678</td>
-            <td>Sancocho</td>
-            <td>Local</td>
-            <td>12:30 PM</td>
-            <td>Ninguna</td>
-            <td><span class="eq04-insignia-disponible">Listo para Retirar</span></td>
-          </tr>
+<?php endforeach; ?>
         </tbody>
       </table>
     </section>

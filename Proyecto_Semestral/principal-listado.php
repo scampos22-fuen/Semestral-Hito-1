@@ -1,7 +1,12 @@
 <?php
 define('ACCESO' , true);
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/PedidoBD.php';
+
+// Cualquier usuario con sesión; el cliente solo ve SUS pedidos
+$yo = requerir_rol(ROLES_TODOS);
+$esPersonal = in_array($yo['rol'], ROLES_PERSONAL, true);
 
 $titulo = "CafeTrack - Pedidos";
 $descripcion = "Listado e historial de pedidos en CafeTrack.";
@@ -11,7 +16,7 @@ require_once __DIR__ . "/includes/encabezado.php";
 // La paginación sigue usando paginar() del Hito #2; pasarla a
 // LIMIT/OFFSET en SQL corresponde a la Prioridad 4.
 $pagina = filter_input(INPUT_GET, 'pagina', FILTER_VALIDATE_INT) ?: 1;
-$res = paginar(PedidoBD::listar(), $pagina, 5);
+$res = paginar(PedidoBD::listar($esPersonal ? null : $yo['id']), $pagina, 5);
 ?>
 
   <main class="eq04-contenedor">
@@ -55,11 +60,14 @@ $res = paginar(PedidoBD::listar(), $pagina, 5);
             <td><?php echo sanear((string) $p["detalle"]); ?></td>
             <td><?php echo sanear($p["modalidad"] . " (" . $contacto . ")"); ?></td>
             <td><?php echo sanear(substr($p["hora_retiro"], 0, 5)); ?></td>
-            <td><span class="<?php echo $clase; ?>"><?php echo sanear($p["estado"]); ?></span></td>
+            <td><span class="<?php echo $clase; ?>"><?php echo sanear($p["estado"]); ?></span><?php echo $p["prioridad"] === "urgente" ? " <strong>(urgente)</strong>" : ""; ?></td>
             <td>$<?php echo number_format((float) $p["total"], 2); ?></td>
             <td>
               <a href="principal-detalle.php?id=<?php echo (int) $p["id_pedido"]; ?>">Ver</a>
+<?php if ($esPersonal): ?>
               <a href="principal-formulario.php?id=<?php echo (int) $p["id_pedido"]; ?>">Editar</a>
+<?php endif; ?>
+<?php if ($yo['rol'] === 'admin'): ?>
               <!-- Eliminar SIEMPRE por POST con confirmación, nunca con un enlace GET -->
               <form action="procesar-eliminar-pedido.php" method="post"
                     onsubmit="return confirm('¿Eliminar el pedido <?php echo sanear($p["codigo"]); ?>?');" style="display:inline">
@@ -67,6 +75,7 @@ $res = paginar(PedidoBD::listar(), $pagina, 5);
                 <input type="hidden" name="id_pedido" value="<?php echo (int) $p["id_pedido"]; ?>">
                 <button type="submit">Eliminar</button>
               </form>
+<?php endif; ?>
             </td>
           </tr>
 <?php endforeach; ?>
