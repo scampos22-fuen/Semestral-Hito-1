@@ -1,14 +1,18 @@
 <?php
 define('ACCESO' , true);
-$titulo = "CafeTrack - Filtrar Pedidos";
-$descripcion = "Filtro combinado de pedidos por modalidad y estado en CafeTrack.";
-require_once __DIR__ . "/includes/encabezado.php";
+require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/seguridad.php';
+require_once __DIR__ . '/clases/PedidoBD.php';
 
-$datos = require __DIR__ . "/config/datos_demo.php";
+// Hito #3: el filtro consulta MySQL, por eso exige sesión
+$yo = requerir_rol(ROLES_TODOS);
+$esPersonal = in_array($yo['rol'], ROLES_PERSONAL, true);
+$idCliente = $esPersonal ? null : $yo['id'];
 
-// Listas blancas: los únicos valores permitidos
-$modalidadesValidas = ["Para llevar", "Local"];
-$estadosValidos = ["En Preparación", "Listo para Retirar", "Entregado"];
+// Listas blancas: los únicos valores permitidos (los mismos de la clase
+// Pedido y de los CHECK de la tabla pedidos)
+$modalidadesValidas = Pedido::MODALIDADES;
+$estadosValidos = Pedido::ESTADOS;
 
 $errores = [];
 $modalidad = "";
@@ -30,95 +34,54 @@ if (isset($_GET["estado"]) && is_string($_GET["estado"]) && $_GET["estado"] !== 
     }
 }
 
-// Criterio vacío = no filtrar por ese campo (se combinan con AND)
-$resultados = array_values(array_filter($datos["pedidos"], function ($p) use ($modalidad, $estado) {
-    if ($modalidad !== "" && $p["modalidad"] !== $modalidad) {
-        return false;
-    }
-    if ($estado !== "" && $p["estado"] !== $estado) {
-        return false;
-    }
-    return true;
-}));
+// Criterio vacío = no filtrar por ese campo (se combinan con AND en el WHERE)
+$filtros = ["modalidad" => $modalidad, "estado" => $estado];
+$pag = calcular_paginacion(PedidoBD::contar($filtros, $idCliente), pagina_solicitada(), 5);
+$pedidos = PedidoBD::buscar($filtros, $idCliente, $pag["limite"], $pag["offset"]);
+$caption = "Pedidos filtrados (" . $pag["total"] . ")";
 
-$paginaPedida = filter_input(INPUT_GET, "pagina", FILTER_VALIDATE_INT) ?: 1;
-$resultado = paginar($resultados, $paginaPedida, 5);
+$titulo = "CafeTrack - Filtrar Pedidos";
+$descripcion = "Filtro combinado de pedidos por modalidad y estado en CafeTrack.";
+require_once __DIR__ . "/includes/encabezado.php";
 ?>
 
   <main class="eq04-contenedor">
     <section class="eq04-seccion">
       <h2>Filtrar Pedidos</h2>
-
+      <?php mostrar_mensajes(); ?>
 <?php mostrar_errores($errores); ?>
 
       <form action="filtrar.php" method="get" class="eq04-formulario">
         <fieldset class="eq04-fieldset">
           <legend class="eq04-legend">Filtro combinado</legend>
-
-          <div class="eq04-grupo-campo">
-            <label for="modalidad" class="eq04-label">Modalidad:</label>
-            <select id="modalidad" name="modalidad" class="eq04-select">
-              <option value="">-- Todas --</option>
+          <div class="eq04-filtros">
+            <div class="eq04-grupo-campo">
+              <label for="modalidad" class="eq04-label">Modalidad:</label>
+              <select id="modalidad" name="modalidad" class="eq04-select">
+                <option value="">-- Todas --</option>
 <?php foreach ($modalidadesValidas as $op): ?>
-              <option value="<?php echo htmlspecialchars($op); ?>"<?php echo $op === $modalidad ? " selected" : ""; ?>><?php echo htmlspecialchars($op); ?></option>
+                <option value="<?php echo sanear($op); ?>"<?php echo $op === $modalidad ? " selected" : ""; ?>><?php echo sanear($op); ?></option>
 <?php endforeach; ?>
-            </select>
-          </div>
+              </select>
+            </div>
 
-          <div class="eq04-grupo-campo">
-            <label for="estado" class="eq04-label">Estado:</label>
-            <select id="estado" name="estado" class="eq04-select">
-              <option value="">-- Todos --</option>
+            <div class="eq04-grupo-campo">
+              <label for="estado" class="eq04-label">Estado:</label>
+              <select id="estado" name="estado" class="eq04-select">
+                <option value="">-- Todos --</option>
 <?php foreach ($estadosValidos as $op): ?>
-              <option value="<?php echo htmlspecialchars($op); ?>"<?php echo $op === $estado ? " selected" : ""; ?>><?php echo htmlspecialchars($op); ?></option>
+                <option value="<?php echo sanear($op); ?>"<?php echo $op === $estado ? " selected" : ""; ?>><?php echo sanear($op); ?></option>
 <?php endforeach; ?>
-            </select>
+              </select>
+            </div>
           </div>
         </fieldset>
         <button type="submit" class="eq04-boton-primario">Aplicar filtros</button>
         <a href="filtrar.php">Limpiar</a>
       </form>
 
-      <p><?php echo $resultado["total"]; ?> pedidos encontrados.</p>
-
-<?php if ($resultado["total"] === 0): ?>
-      <p>Sin resultados.</p>
-<?php else: ?>
-      <table class="eq04-tabla">
-        <caption>Pedidos filtrados</caption>
-        <thead>
-          <tr>
-            <th scope="col"># Pedido</th>
-            <th scope="col">Fecha / Hora</th>
-            <th scope="col">Plato</th>
-            <th scope="col">Modalidad</th>
-            <th scope="col">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-<?php foreach ($resultado["items"] as $pedido): ?>
-          <tr>
-            <td>#<?php echo htmlspecialchars($pedido["id"]); ?></td>
-            <td><?php echo htmlspecialchars(formatear_fecha($pedido["fecha"])); ?></td>
-            <td><?php echo htmlspecialchars($pedido["plato"]); ?></td>
-            <td><?php echo htmlspecialchars($pedido["modalidad"]); ?></td>
-            <td><?php echo htmlspecialchars($pedido["estado"]); ?></td>
-          </tr>
-<?php endforeach; ?>
-        </tbody>
-      </table>
-
-      <nav aria-label="Paginación">
-        <p>Página <?php echo $resultado["pagina"]; ?> de <?php echo $resultado["total_paginas"]; ?></p>
-<?php for ($i = 1; $i <= $resultado["total_paginas"]; $i++): ?>
-<?php if ($i === $resultado["pagina"]): ?>
-        <strong><?php echo $i; ?></strong>
-<?php else: ?>
-        <a href="filtrar.php?<?php echo htmlspecialchars(http_build_query(["modalidad" => $modalidad, "estado" => $estado, "pagina" => $i])); ?>"><?php echo $i; ?></a>
-<?php endif; ?>
-<?php endfor; ?>
-      </nav>
-<?php endif; ?>
+<?php require __DIR__ . "/includes/tabla_pedidos.php"; ?>
+<?php mostrar_paginacion("filtrar.php", ["modalidad" => $modalidad, "estado" => $estado], $pag); ?>
     </section>
   </main>
 
