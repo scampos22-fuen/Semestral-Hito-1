@@ -7,14 +7,18 @@
     <li><a href="registro.php" class="eq04-nav-enlace">Registrarse</a></li>
     <li><a href="login.php" class="eq04-nav-enlace">Iniciar Sesión</a></li>
 <?php endif; ?>
-<?php if ($rol === "usuario" || $rol === "admin"): ?>
+<?php /* El menú solo OCULTA enlaces; el permiso real se verifica en cada
+            página con requerir_rol() (includes/seguridad.php). */ ?>
+<?php if ($rol !== "visitante"): ?>
     <li><a href="principal-formulario.php" class="eq04-nav-enlace">Realizar Pedido</a></li>
-    <li><a href="principal-listado.php" class="eq04-nav-enlace">Mis Pedidos</a></li>
-    <li><a href="perfil.php" class="eq04-nav-enlace">Perfil</a></li>
+    <li><a href="principal-listado.php" class="eq04-nav-enlace"><?php echo $rol === "usuario" ? "Mis Pedidos" : "Pedidos"; ?></a></li>
 <?php endif; ?>
-<?php if ($rol === "admin"): ?>
-    <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
+<?php if ($rol === "cocina" || $rol === "admin"): ?>
     <li><a href="panel.php" class="eq04-nav-enlace">Panel Cocina</a></li>
+    <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
+<?php endif; ?>
+<?php if ($rol !== "visitante"): ?>
+    <li><a href="perfil.php" class="eq04-nav-enlace">Perfil</a></li>
 <?php endif; ?>
 <?php if ($rol !== "visitante"): ?>
     <li>

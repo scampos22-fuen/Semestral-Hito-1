@@ -12,7 +12,9 @@ class PedidoBD
 {
     // LISTAR (JOIN #2): reporte que usa la tabla intermedia pedido_detalle
     // para mostrar el cliente, los productos de cada pedido y su total.
-    public static function listar(): array
+    // $idUsuario: null = todos los pedidos (cocina/admin); un id = solo los
+    // pedidos de ese cliente (rol usuario).
+    public static function listar(?int $idUsuario = null): array
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.fecha, p.modalidad,
                        p.telefono_contacto, p.mesa, p.hora_retiro, p.estado,
@@ -24,8 +26,32 @@ class PedidoBD
                   JOIN usuarios u             ON u.id_usuario  = p.id_usuario
                   LEFT JOIN pedido_detalle d  ON d.id_pedido   = p.id_pedido
                   LEFT JOIN productos pr      ON pr.id_producto = d.id_producto
+                 WHERE (:todos = 1 OR p.id_usuario = :usuario)
                  GROUP BY p.id_pedido
                  ORDER BY p.fecha DESC, p.codigo DESC";
+        $stmt = Conexion::obtener()->prepare($sql);
+        $stmt->execute([
+            ':todos'   => $idUsuario === null ? 1 : 0,
+            ':usuario' => $idUsuario ?? 0,
+        ]);
+        return $stmt->fetchAll();
+    }
+
+    // Cola de cocina: pedidos que todavía no se entregan ni se cancelan,
+    // ordenados por hora de retiro.
+    public static function colaCocina(): array
+    {
+        $sql = "SELECT p.id_pedido, p.codigo, p.modalidad, p.telefono_contacto, p.mesa,
+                       p.hora_retiro, p.estado, p.alergias, u.cedula,
+                       GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
+                                    ORDER BY pr.nombre SEPARATOR ', ') AS detalle
+                  FROM pedidos p
+                  JOIN usuarios u            ON u.id_usuario   = p.id_usuario
+                  LEFT JOIN pedido_detalle d ON d.id_pedido    = p.id_pedido
+                  LEFT JOIN productos pr     ON pr.id_producto = d.id_producto
+                 WHERE p.estado IN ('Pendiente', 'En preparación', 'Listo')
+                 GROUP BY p.id_pedido
+                 ORDER BY p.hora_retiro, p.codigo";
         $stmt = Conexion::obtener()->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();

@@ -5,6 +5,10 @@ require_once __DIR__ . '/includes/funciones.php';
 require_once __DIR__ . '/clases/Validador.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
 require_once __DIR__ . '/clases/Categoria.php';
+require_once __DIR__ . '/includes/seguridad.php';
+
+// Solo el administrador gestiona productos (verificado en cada petición)
+requerir_rol(ROLES_ADMIN);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     redirigir('secundaria-formulario.php');

@@ -1,7 +1,12 @@
 <?php
 define('ACCESO', true);
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/ProductoBD.php';
+
+// Cocina y admin ven los productos; solo admin los modifica
+$yo = requerir_rol(ROLES_PERSONAL);
+$esAdmin = $yo['rol'] === 'admin';
 
 $titulo = "CafeTrack - Productos";
 $descripcion = "Listado de productos del menú de CafeTrack.";
@@ -15,7 +20,9 @@ $productos = ProductoBD::listar();
     <section class="eq04-seccion">
       <h2>Productos del Menú</h2>
       <?php mostrar_mensajes(); ?>
+<?php if ($esAdmin): ?>
       <p><a href="secundaria-formulario.php" class="eq04-boton-primario">Registrar producto</a></p>
+<?php endif; ?>
 
       <table class="eq04-tabla">
         <caption>Productos activos (<?php echo count($productos); ?>)</caption>
@@ -41,6 +48,7 @@ $productos = ProductoBD::listar();
             <td><?php echo (int) $p["stock"]; ?></td>
             <td><?php echo sanear($p["info_alergenos"]); ?></td>
             <td>
+<?php if ($esAdmin): ?>
               <a href="secundaria-formulario.php?id=<?php echo (int) $p["id_producto"]; ?>">Editar</a>
               <!-- Eliminar SIEMPRE por POST con confirmación, nunca con un enlace GET -->
               <form action="procesar-eliminar-producto.php" method="post"
@@ -49,6 +57,7 @@ $productos = ProductoBD::listar();
                 <input type="hidden" name="id_producto" value="<?php echo (int) $p["id_producto"]; ?>">
                 <button type="submit">Eliminar</button>
               </form>
+<?php endif; ?>
             </td>
           </tr>
 <?php endforeach; ?>

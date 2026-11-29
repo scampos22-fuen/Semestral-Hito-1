@@ -1,15 +1,18 @@
 <?php
 define('ACCESO' , true);
 require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/PedidoBD.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+$yo = requerir_rol(ROLES_TODOS);
 
 // El id llega por GET solo para CONSULTAR; se valida como entero
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $pedido = $id ? PedidoBD::obtener($id) : null;
+// Un cliente solo puede ver sus propios pedidos (se responde igual que si no existiera)
+if ($pedido && $yo['rol'] === 'usuario' && (int) $pedido['id_usuario'] !== $yo['id']) {
+    $pedido = null;
+}
 if (!$pedido) {
     $_SESSION["errores"] = ["El pedido solicitado no existe."];
     redirigir("principal-listado.php");

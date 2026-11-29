@@ -2,7 +2,11 @@
 define('ACCESO', true);
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/includes/seguridad.php';
 require_once __DIR__ . '/clases/PedidoBD.php';
+
+// Solo el administrador puede eliminar pedidos (verificado en cada petición)
+requerir_rol(ROLES_ADMIN);
 
 // Eliminar solo por POST: abrir esta URL con GET no borra nada
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
