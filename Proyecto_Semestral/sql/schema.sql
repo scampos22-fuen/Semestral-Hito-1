@@ -121,9 +121,15 @@ CREATE TABLE productos (
 
 -- ---------------------------------------------------------------------
 -- 5. pedidos: ENTIDAD PRINCIPAL (heredada de la clase Pedido del Hito #2).
---    * codigo      : formato ORD-123 (mismo patrón que Pedido::setId()).
+--    * codigo      : formato PED-3101 (registros dictados en clase) o
+--                    ORD-123 (Hito #2); mismo patrón que Pedido::setId().
 --    * modalidad   : CAMPO ESPECIAL asignado ('Local' | 'Para llevar').
+--      - 'Para llevar' exige telefono_contacto (8 dígitos, inicia en 6).
+--      - 'Local' exige el número de mesa (1 a 30).
+--      (ck_pedidos_modalidad_datos impide mezclar ambos datos).
 --    * hora_retiro : REGLA DE NEGOCIO, solo entre 07:00 y 16:00.
+--    * estado      : Pendiente, En preparación, Listo, Entregado, Cancelado
+--                    (estados dictados en clase, semana 14).
 --    * alergias    : cambio de requerimiento del Hito #1 (máx. 200).
 --    La cédula del cliente NO se repite aquí: se obtiene con JOIN a
 --    usuarios (evita una dependencia transitiva, 3FN).
@@ -137,17 +143,26 @@ CREATE TABLE pedidos (
     codigo          VARCHAR(10)   NOT NULL,
     id_usuario      INT UNSIGNED  NOT NULL,
     fecha           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    modalidad       VARCHAR(20)   NOT NULL,
+    modalidad          VARCHAR(20)      NOT NULL,
+    telefono_contacto  VARCHAR(8)       NULL,
+    mesa               TINYINT UNSIGNED NULL,
     hora_retiro     TIME          NOT NULL,
-    estado          VARCHAR(25)   NOT NULL DEFAULT 'En Preparación',
+    estado          VARCHAR(20)   NOT NULL DEFAULT 'Pendiente',
     alergias        VARCHAR(200)  NULL,
     actualizado_en  DATETIME      NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id_pedido),
     CONSTRAINT uq_pedidos_codigo UNIQUE (codigo),
-    CONSTRAINT ck_pedidos_codigo CHECK (codigo REGEXP '^ORD-[0-9]{3,6}$'),
+    CONSTRAINT ck_pedidos_codigo CHECK (codigo REGEXP '^(PED|ORD)-[0-9]{3,6}$'),
     CONSTRAINT ck_pedidos_modalidad CHECK (modalidad IN ('Local', 'Para llevar')),
+    CONSTRAINT ck_pedidos_telefono CHECK (telefono_contacto REGEXP '^6[0-9]{7}$'),
+    CONSTRAINT ck_pedidos_mesa CHECK (mesa BETWEEN 1 AND 30),
+    CONSTRAINT ck_pedidos_modalidad_datos CHECK (
+        (modalidad = 'Para llevar' AND telefono_contacto IS NOT NULL AND mesa IS NULL)
+        OR (modalidad = 'Local' AND mesa IS NOT NULL AND telefono_contacto IS NULL)
+    ),
     CONSTRAINT ck_pedidos_hora_retiro CHECK (hora_retiro BETWEEN '07:00:00' AND '16:00:00'),
-    CONSTRAINT ck_pedidos_estado CHECK (estado IN ('En Preparación', 'Listo para Retirar', 'Entregado')),
+    CONSTRAINT ck_pedidos_estado CHECK (estado IN
+        ('Pendiente', 'En preparación', 'Listo', 'Entregado', 'Cancelado')),
     CONSTRAINT fk_pedidos_usuario FOREIGN KEY (id_usuario)
         REFERENCES usuarios (id_usuario)
         ON DELETE RESTRICT

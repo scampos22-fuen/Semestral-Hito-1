@@ -3,7 +3,7 @@ defined('ACCESO') or die('Acceso denegado');
 class Pedido
 {
     public const MODALIDADES = ["Local", "Para llevar"];
-    public const ESTADOS = ["En Preparación", "Listo para Retirar", "Entregado"];
+    public const ESTADOS = ["Pendiente", "En preparación", "Listo", "Entregado", "Cancelado"];
 
     private string $id;
     private string $fecha;
@@ -14,8 +14,10 @@ class Pedido
     private int $cantidad;
     private string $horaRetiro;
     private string $alergias;
+    private ?string $telefono = null;
+    private ?int $mesa = null;
 
-        public function __construct(
+    public function __construct(
         string $id,
         string $fecha,
         string $plato,
@@ -23,8 +25,10 @@ class Pedido
         string $cedula,
         int $cantidad,
         string $horaRetiro,
-        string $estado = "En Preparación",
-        string $alergias = ""
+        string $estado = "Pendiente",
+        string $alergias = "",
+        ?string $telefono = null,
+        ?int $mesa = null
     ) {
         $this->setId($id);
         $this->setFecha($fecha);
@@ -35,6 +39,7 @@ class Pedido
         $this->setHoraRetiro($horaRetiro);
         $this->setEstado($estado);
         $this->setAlergias($alergias);
+        $this->setContacto($telefono, $mesa);
     }
 
     public function getId(): string         { return $this->id; }
@@ -46,12 +51,14 @@ class Pedido
     public function getCantidad(): int      { return $this->cantidad; }
     public function getHoraRetiro(): string { return $this->horaRetiro; }
     public function getAlergias(): string   { return $this->alergias; }
+    public function getTelefono(): ?string  { return $this->telefono; }
+    public function getMesa(): ?int         { return $this->mesa; }
 
     public function setId(string $id): void
     {
         $id = trim($id);
-        if (!preg_match('/^ORD-\d{3,6}$/', $id)) {
-            throw new InvalidArgumentException("El código del pedido debe tener el formato ORD-123.");
+        if (!preg_match('/^(PED|ORD)-\d{3,6}$/', $id)) {
+            throw new InvalidArgumentException("El código del pedido debe tener el formato PED-3101.");
         }
         $this->id = $id;
     }
@@ -122,5 +129,24 @@ class Pedido
             throw new InvalidArgumentException("Las alergias no pueden superar 200 caracteres.");
         }
         $this->alergias = $alergias;
+    }
+
+    // Campo especial: Para llevar exige teléfono; Local exige número de mesa.
+    public function setContacto(?string $telefono, ?int $mesa): void
+    {
+        $telefono = $telefono !== null ? trim($telefono) : null;
+        if ($this->modalidad === "Para llevar") {
+            if ($telefono === null || !preg_match('/^6\d{7}$/', $telefono)) {
+                throw new InvalidArgumentException("Para llevar requiere un teléfono de 8 dígitos que inicie en 6.");
+            }
+            $this->telefono = $telefono;
+            $this->mesa = null;
+        } else {
+            if ($mesa === null || $mesa < 1 || $mesa > 30) {
+                throw new InvalidArgumentException("Para consumir en el local indique una mesa entre 1 y 30.");
+            }
+            $this->mesa = $mesa;
+            $this->telefono = null;
+        }
     }
 }
