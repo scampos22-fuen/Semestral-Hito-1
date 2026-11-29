@@ -198,3 +198,40 @@ Proyecto_Semestral/
 * Francisco: clase `Conexion`, `sql/seed.sql` (debe insertar primero los 3 roles y las categorías, y los 5 registros dictados en clase) y CRUD de pedidos y productos.
 * Equipo: asignar revisor y fecha límite a cada tarea en la matriz de responsabilidades.
 * Exportar el modelo también desde MySQL Workbench (Database → Reverse Engineer sobre `cafetrack_db`) para entregar el `.mwb`.
+
+## Sesión 2 — 28 y 29/11/2026 · Conexión segura y base del CRUD
+
+* **Participantes:** Francisco Quiñones (responsable de la Prioridad 2).
+* **Rama:** `fransisco/Diseno` (actualizada con `main` después del merge del PR de Eric).
+
+**Qué se hizo:**
+
+1. `clases/Conexion.php`: conexión única con PDO (`ERRMODE_EXCEPTION`, `FETCH_ASSOC`, `EMULATE_PREPARES` desactivado). Ante cualquier fallo, el detalle va a `error_log()` y el usuario solo ve "No fue posible conectar con el sistema".
+2. `sql/seed.sql`: 3 roles, 7 usuarios, 5 categorías, 8 productos y los **5 registros dictados en clase** (`PED-3101` a `PED-3105`) con su detalle en `pedido_detalle`.
+3. CRUD de **productos** (segunda entidad): `productos-listado.php`, `secundaria-formulario.php`, `procesar-secundaria.php` y `procesar-eliminar-producto.php`, con las clases `Producto`, `ProductoBD` y `Categoria`.
+4. CRUD de **pedidos** (entidad principal): `principal-listado.php`, `principal-detalle.php`, `principal-formulario.php`, `procesar_principal.php` y `procesar-eliminar-pedido.php`, con la clase `PedidoBD`.
+5. Dos consultas con `JOIN`: el listado de productos muestra el nombre de la categoría (`ProductoBD::listar()`) y el listado de pedidos es un reporte sobre la tabla intermedia `pedido_detalle` con cliente, productos y total (`PedidoBD::listar()`).
+
+**Decisiones tomadas:**
+
+* Los registros dictados no cabían en el schema de la Prioridad 1, así que se ajustó `pedidos`:
+  * `codigo` acepta `PED-3101` (y `ORD-123` del Hito #2).
+  * Estados nuevos: `Pendiente`, `En preparación`, `Listo`, `Entregado`, `Cancelado`.
+  * "Para llevar (tel. …)" y "En local (mesa …)" se separaron en `modalidad` + `telefono_contacto` / `mesa`, con un `CHECK` que exige el dato correcto según la modalidad (campo especial).
+* `<u>Café</u> Express S.A.` se guarda tal cual en la BD; se escapa con `htmlspecialchars()` (`sanear()`) al mostrarlo.
+* Insertar un pedido usa una transacción PDO (`beginTransaction` / `commit` / `rollBack`) porque escribe en `pedidos` y `pedido_detalle`.
+* En la edición de un pedido solo cambian modalidad, contacto, hora, estado y alergias; el cliente y los productos se mantienen.
+* Eliminar siempre es por `POST` con token CSRF y `confirm()`. Si un producto tiene pedidos, la FK `RESTRICT` lo impide y se muestra "tiene pedidos relacionados".
+
+**Problemas encontrados:**
+
+* `procesar-secundaria.php` del Hito #2 tenía variables mal escritas (`$erroes`), rutas rotas (`include/`, `secundaria_forulario.php`) y no se usaba desde el formulario: se reescribió.
+* `procesar_principal.php` daba error fatal porque faltaba `require_once` de `ProductoBD`: se detectó en las pruebas y se corrigió antes del commit.
+* Al probar con `curl` en Windows, la `é` se enviaba en Latin-1 y MySQL la rechazaba; el sistema mostró el mensaje genérico y registró el detalle en el log (comportamiento correcto). Con UTF-8, como envía el navegador, funciona.
+
+**Pruebas:** instalación desde cero (`usuario.sql` → `schema.sql` → `seed.sql`) sin errores y con `ñ`, `ú`, `'`, `&` y `<u>` íntegros. CRUD completo de productos y pedidos probado contra MariaDB 10.11: inserción, edición, validaciones (hora 17:00, cantidad 6, cédula inexistente, mesa o teléfono faltante, estado fuera de lista), XSS escapado, borrado por GET sin efecto, borrado con dependencias con mensaje claro y borrado en cascada de las líneas del pedido.
+
+**Pendiente (siguientes prioridades):**
+
+* Sergio: verificar el rol en el servidor en cada página del CRUD (hoy no se verifica), auditoría, procedimientos y el cambio de prioridad (`ALTER TABLE` + `ORDER BY`).
+* Omar: pasar la paginación de `paginar()` a `LIMIT`/`OFFSET`, adaptar `buscar.php` y `filtrar.php` a la BD (todavía usan `datos_demo.php` y los estados viejos) y revisar la confirmación de borrado.

@@ -2,36 +2,54 @@
 define('ACCESO' , true);
 session_start();
 require_once __DIR__ . "/includes/funciones.php";
-require_once __DIR__ . "/clases/Pedido.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/clases/Validador.php";
+require_once __DIR__ . "/clases/PedidoBD.php";
+require_once __DIR__ . "/clases/ProductoBD.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     redirigir("principal-formulario.php");
 }
 
+// Si llega id_pedido es una ACTUALIZACIÓN; si no, una INSERCIÓN
+$id = filter_input(INPUT_POST, "id_pedido", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
+$volver = $id ? "principal-formulario.php?id=" . $id : "principal-formulario.php";
+
 if (!csrf_valido($_POST["csrf"] ?? null)) {
     $_SESSION["errores"] = ["Solicitud no válida. Recarga la página e intenta de nuevo."];
-    redirigir("principal-formulario.php");
+    redirigir($volver);
 }
-$datos = require __DIR__ . "/config/datos_demo.php";
+
+$actual = $id ? PedidoBD::obtener($id) : null;
+if ($id && !$actual) {
+    $_SESSION["errores"] = ["El pedido solicitado no existe."];
+    redirigir("principal-listado.php");
+}
 
 $cedula       = Validador::texto($_POST, "cedula_estudiante");
 $producto_id  = Validador::texto($_POST, "producto_id");
 $cantidad_txt = Validador::texto($_POST, "cantidad");
 $modalidad_id = Validador::texto($_POST, "modalidad_consumo");
+$telefono     = Validador::texto($_POST, "telefono_contacto");
+$mesa_txt     = Validador::texto($_POST, "mesa");
 $hora         = Validador::texto($_POST, "hora_retiro");
+$estado       = Validador::texto($_POST, "estado");
 $alergias     = Validador::texto($_POST, "alergias_restricciones");
 
-// Listas blancas: código del formulario => valor del sistema
-$platos      = ["1" => "Arroz con Pollo", "2" => "Sancocho"];
+// Lista blanca: código del formulario => valor del sistema (campo especial)
 $modalidades = ["para_llevar" => "Para llevar", "comer_en_local" => "Local"];
 
+// Primera capa: Validador (reutilizado del Hito #2)
 $v = new Validador();
-$v->cedula("Cédula", $cedula);
-$v->listaBlanca("Plato", $producto_id, array_keys($platos));
+if (!$actual) {
+    // Solo al crear: cliente, plato y cantidad
+    $v->cedula("Cédula", $cedula);
+    $v->listaBlanca("Plato", $producto_id, array_column(ProductoBD::listar(), "id_producto"));
+    $v->rango("Cantidad", $cantidad_txt, 1, 5);
+} else {
+    $v->listaBlanca("Estado", $estado, Pedido::ESTADOS);
+}
 $v->listaBlanca("Modalidad", $modalidad_id, array_keys($modalidades));
-$v->rango("Cantidad", $cantidad_txt, 1, 5);
 $v->regla(
     "Hora",
     preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $hora) === 1
@@ -40,40 +58,69 @@ $v->regla(
 );
 $v->longitud("Alergias", $alergias, 0, 200);
 $errores = $v->errores();
-$cantidad = (int) $cantidad_txt;
-// Segunda capa: la clase Pedido valida el resto (cédula, hora, alergias)
+
+$idCliente = null;
+if (!$errores && !$actual) {
+    $idCliente = PedidoBD::idClientePorCedula($cedula);
+    if ($idCliente === null) {
+        $errores[] = "No existe un cliente registrado con esa cédula.";
+    }
+}
+
 if (!$errores) {
     try {
-        $numero = count($datos["pedidos"] ?? []) + 101;   // ORD-108 si hay 7 pedidos
-                $pedido = new Pedido(
-            "ORD-" . str_pad((string) $numero, 3, "0", STR_PAD_LEFT),
-            date("Y-m-d H:i"),
-            $platos[$producto_id],
-            $modalidades[$modalidad_id],
-            $cedula,
-            $cantidad,
-            $hora,
-            "En Preparación",
-            $alergias
-        );
-    } catch (InvalidArgumentException $e) {
+        $modalidad = $modalidades[$modalidad_id];
+        // Segunda capa: la clase Pedido valida el resto (formato, contacto según modalidad...)
+        if ($actual) {
+            $pedido = new Pedido(
+                $actual["codigo"],
+                $actual["fecha"],
+                $actual["lineas"][0]["nombre"] ?? "Sin productos",
+                $modalidad,
+                $actual["cedula"],
+                max(1, min(5, (int) array_sum(array_column($actual["lineas"], "cantidad")))),
+                $hora,
+                $estado,
+                $alergias,
+                $modalidad === "Para llevar" ? $telefono : null,
+                $modalidad === "Local" ? (int) $mesa_txt : null
+            );
+            PedidoBD::actualizar($id, $pedido);
+            $_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " actualizado correctamente.";
+        } else {
+            $pedido = new Pedido(
+                PedidoBD::siguienteCodigo(),
+                date("Y-m-d H:i"),
+                "Producto " . $producto_id,
+                $modalidad,
+                $cedula,
+                (int) $cantidad_txt,
+                $hora,
+                "Pendiente",
+                $alergias,
+                $modalidad === "Para llevar" ? $telefono : null,
+                $modalidad === "Local" ? (int) $mesa_txt : null
+            );
+            PedidoBD::insertar($pedido, $idCliente, (int) $producto_id);
+            $_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " registrado correctamente.";
+        }
+        redirigir("principal-listado.php");
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        // Mensajes propios (validación o error traducido): seguros de mostrar
         $errores[] = $e->getMessage();
     }
 }
 
-if ($errores) {
-    $_SESSION["errores"] = $errores;
-    $_SESSION["old"] = [
-        "cedula_estudiante"      => $cedula,
-        "producto_id"            => $producto_id,
-        "cantidad"               => $cantidad_txt,
-        "modalidad_consumo"      => $modalidad_id,
-        "hora_retiro"            => $hora,
-        "alergias_restricciones" => $alergias,
-    ];
-    redirigir("principal-formulario.php");
-}
-
-// Simulado: sin base de datos, el pedido no se guarda
-$_SESSION["mensaje"] = "Pedido " . $pedido->getId() . " registrado (simulado).";
-redirigir("principal-listado.php");
+$_SESSION["errores"] = $errores;
+$_SESSION["old"] = [
+    "cedula_estudiante"      => $cedula,
+    "producto_id"            => $producto_id,
+    "cantidad"               => $cantidad_txt,
+    "modalidad_consumo"      => $modalidad_id,
+    "telefono_contacto"      => $telefono,
+    "mesa"                   => $mesa_txt,
+    "hora_retiro"            => $hora,
+    "estado"                 => $estado,
+    "alergias_restricciones" => $alergias,
+];
+redirigir($volver);
