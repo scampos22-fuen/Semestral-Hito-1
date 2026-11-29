@@ -13,7 +13,7 @@
     <li><a href="perfil.php" class="eq04-nav-enlace">Perfil</a></li>
 <?php endif; ?>
 <?php if ($rol === "admin"): ?>
-    <li><a href="secundaria-formulario.php" class="eq04-nav-enlace">Registrar Producto</a></li>
+    <li><a href="productos-listado.php" class="eq04-nav-enlace">Productos</a></li>
     <li><a href="panel.php" class="eq04-nav-enlace">Panel Cocina</a></li>
 <?php endif; ?>
   </ul>

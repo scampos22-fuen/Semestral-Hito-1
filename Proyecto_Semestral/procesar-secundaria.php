@@ -1,103 +1,65 @@
 <?php
 define('ACCESO', true);
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/clases/Validador.php';
+require_once __DIR__ . '/clases/ProductoBD.php';
+require_once __DIR__ . '/clases/Categoria.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirigir('secundaria-formulario.php');
 }
 
-if ($_SERVER['REQUEST_METHOD']!== 'POST') {
-    header('Location: secundaria_formulario.php');
-    exit;
+// Si llega id_producto es una ACTUALIZACIÓN; si no, una INSERCIÓN
+$id = filter_input(INPUT_POST, 'id_producto', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$volver = $id ? 'secundaria-formulario.php?id=' . $id : 'secundaria-formulario.php';
+
+if (!csrf_valido($_POST['csrf'] ?? null)) {
+    $_SESSION['errores'] = ['Solicitud no válida. Recarga la página e intenta de nuevo.'];
+    redirigir($volver);
 }
 
-function e($dato){
-    return htmlspecialchars((string)$dato, ENT_QUOTES,'UTF-8');
-}
+$nombre    = Validador::texto($_POST, 'nombre_producto');
+$categoria = Validador::texto($_POST, 'categoria');
+$precio    = Validador::texto($_POST, 'precio');
+$stock     = Validador::texto($_POST, 'stock_inicial');
+$alergenos = Validador::texto($_POST, 'info_alergenos');
 
-$errores = [];
+// Primera capa: Validador (reutilizado del Hito #2)
+$v = new Validador();
+$v->requerido('Nombre', $nombre)->longitud('Nombre', $nombre, 3, 100);
+$v->listaBlanca('Categoría', $categoria, Categoria::ids());   // solo categorías que existen en la BD
+$v->regla('Precio', filter_var($precio, FILTER_VALIDATE_FLOAT) !== false
+    && (float) $precio >= 0.50 && (float) $precio <= 20.00, 'El precio debe estar entre $0.50 y $20.00.');
+$v->rango('Stock', $stock, 0, 200);
+$v->requerido('Alérgenos', $alergenos)->longitud('Alérgenos', $alergenos, 1, 150);
+$errores = $v->errores();
 
-if (!csrf_valido($_POST['csrf_token'] ?? '')) {
-    $errores¨['general'] = 'La sesion de formulario expiro. Intente de nuevo.';
+if (!$errores) {
+    try {
+        // Segunda capa: la clase Producto valida antes de tocar la BD
+        $producto = new Producto((int) $categoria, $nombre, (float) $precio, (int) $stock, $alergenos);
 
-}
-
-$nombre    = trim($_POST['nombre_producto'] ?? '');
-$categoria = trim($_POST['categoria']?? '');
-$precio    = trim($_POST['precio'] ?? '');
-$stock     = trim($_POST['stock_inicial'] ?? '');
-$alergenos = trim($_POST['alergenos_info'] ?? '');
-
-if ($nombre === '' ) {
-    $erroes['nombre_producto'] = 'El nombre del plato es obligatorio.';
-}elseif (!in_array($categoria, $categoria_permitidas, true)){
-    $errores['categoria'] = 'La categoria seleccionada no es valida.';
-}
-
-if ($precio == ''){
-    $erroes['precio'] = 'El precio es obligatorio. ';
-}elseif (filter_var($precio, FILTER_VALIDATE_FLOAT) === false) {
-    $errores['precio'] = 'El precio debe ser un numero. ';
-}elseif ((float)$precio < 0.50 || (float)$precio > 5.00) {
-    $errores['precio'] = 'El precio debe estar entre 0.50 y $5.00';
-}
-
-if ($alergenos === '') {
-    $errores['stock_inicial'] = 'El stock inicial es obligatorio. ';
-}elseif (filter_var($stock, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 200]]) === false ){
-    $errores['stock_inicial'] = 'El stock debe ser un numero entre 1 y 200. ';
-}
-
-if ($alergenos === ''){
-    $errores['info_alergenos'] = 'Indica la informacion de alergenos (o "Ninguno"). ';
-} elseif (mb_strlen($alergenos) > 150) {
-    $errores['info_alergenos'] = 'La informacion de alergenos no puede superar los 150 caracteres. ';
-}
-
-if (!empty($errores)) {
-    $viejos = [
-        'nombre_producto' => $nombre,
-        'categoria'       => $categoria,
-        'precio'          => $categoria,
-        'stock_inicial'   => $stock,
-        'info_alergenos'  => $alergenos,
-    ];
-    foreach ($erroes as $campo => $msg) {
-        unset($viejos[$campo]);
+        if ($id) {
+            ProductoBD::actualizar($id, $producto);
+            $_SESSION['mensaje'] = 'Producto actualizado correctamente.';
+        } else {
+            ProductoBD::insertar($producto);
+            $_SESSION['mensaje'] = 'Producto registrado correctamente.';
+        }
+        redirigir('productos-listado.php');
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        // Mensajes propios (validación o error traducido): seguros de mostrar
+        $errores[] = $e->getMessage();
     }
-    $_SESSION['erroes_sec'] = $errores;
-    $_SESSION['viejos_sec'] = $viejos;
-    header('Location: secundaria_forulario.php');
-    exit;
 }
 
-$nombre_categoria = [
-    'ejecutivo' => 'Ejecutivo',
-    'sopa'      => 'Sopa del Dia',
-    'bebida'    => 'Bebida',
+$_SESSION['errores'] = $errores;
+$_SESSION['old_producto'] = [
+    'nombre_producto' => $nombre,
+    'categoria'       => $categoria,
+    'precio'          => $precio,
+    'stock_inicial'   => $stock,
+    'info_alergenos'  => $alergenos,
 ];
-
-$titulo      = "CafeTrack - Producto Registrado";
-$descripcion = "Confirmacion del registro de un producto en CafeTrack. ";
-require_once __DIR__ . '/include/encabezado.php';
-?>
-
-
- <main class="eq04-contenedor">
-    <section class="eq04-seccion">
-        <h2>Producto recibido correctamente</h2>
-
-
-        <ul>
-         <li><strong>Nombre:</strong> <?= e($nombre) ?></li>
-         <li><strong>Categoria:</strong> <?= e($nombre_categoria) ?></li>
-         <li><strong>Precio:</strong> <?= e(number_format((float)$precio, 2)) ?></li>
-         <li><strong>Stock inicial:</strong> <?= e((int)$stock) ?></li>
-         <li><strong>Alergenos:</strong> <?= e($alergenos) ?></li>
-        </ul>
-
-        <p><a herf="secundaria_formulario.php" class="eq04-boton-primario">Registrar otro</a></p>
-    </section>
- </main>
-
-<?php require_once __DIR__ . 'include/pie.php'; ?>
+redirigir($volver);

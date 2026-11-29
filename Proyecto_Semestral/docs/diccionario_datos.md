@@ -17,7 +17,7 @@
 
 **Personalización del Hito #1 reflejada en la estructura:**
 
-* **Campo especial:** `pedidos.modalidad` — solo admite `'Local'` o `'Para llevar'` (`CHECK ck_pedidos_modalidad`).
+* **Campo especial:** `pedidos.modalidad` — solo admite `'Local'` o `'Para llevar'` (`CHECK ck_pedidos_modalidad`). Según la modalidad exige el teléfono (`Para llevar`) o la mesa (`Local`): `CHECK ck_pedidos_modalidad_datos`.
 * **Regla de negocio:** la hora de retiro debe estar entre 07:00 y 16:00 (`CHECK ck_pedidos_hora_retiro`) y cada línea de pedido admite de 1 a 5 unidades (`CHECK ck_detalle_cantidad`). El tope de 5 unidades **por pedido completo** no se puede expresar con un `CHECK` (tendría que sumar varias filas), así que se valida en PHP (clase `Pedido`) y en el procedimiento almacenado con transacción.
 
 ---
@@ -69,12 +69,14 @@
 | Tabla | Campo | Tipo | Restricciones | Descripción |
 | :--- | :--- | :--- | :--- | :--- |
 | `pedidos` | `id_pedido` | `INT UNSIGNED` | `PK`, `AUTO_INCREMENT`, `NOT NULL` | Identificador interno del pedido. |
-| `pedidos` | `codigo` | `VARCHAR(10)` | `NOT NULL`, `UNIQUE`, `CHECK REGEXP '^ORD-[0-9]{3,6}$'` | Código visible del pedido (`ORD-101`), mismo formato que `Pedido::setId()`. |
+| `pedidos` | `codigo` | `VARCHAR(10)` | `NOT NULL`, `UNIQUE`, `CHECK REGEXP '^(PED|ORD)-[0-9]{3,6}$'` | Código visible del pedido (`PED-3101`, dictado en clase; `ORD-101` del Hito #2), mismo formato que `Pedido::setId()`. |
 | `pedidos` | `id_usuario` | `INT UNSIGNED` | `NOT NULL`, `FK → usuarios(id_usuario)` `ON DELETE RESTRICT` `ON UPDATE CASCADE` | Cliente que hizo el pedido. Su cédula se obtiene con `JOIN`. |
 | `pedidos` | `fecha` | `DATETIME` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP` | Fecha y hora en que se registró el pedido. |
 | `pedidos` | `modalidad` | `VARCHAR(20)` | `NOT NULL`, `CHECK IN ('Local','Para llevar')` | **Campo especial asignado:** modalidad de consumo. |
+| `pedidos` | `telefono_contacto` | `VARCHAR(8)` | `NULL`, `CHECK REGEXP '^6[0-9]{7}$'` | Teléfono del cliente; obligatorio solo si la modalidad es `Para llevar`. |
+| `pedidos` | `mesa` | `TINYINT UNSIGNED` | `NULL`, `CHECK BETWEEN 1 AND 30` | Mesa asignada; obligatoria solo si la modalidad es `Local`. |
 | `pedidos` | `hora_retiro` | `TIME` | `NOT NULL`, `CHECK BETWEEN '07:00:00' AND '16:00:00'` | **Regla de negocio:** hora programada de retiro. |
-| `pedidos` | `estado` | `VARCHAR(25)` | `NOT NULL`, `DEFAULT 'En Preparación'`, `CHECK IN ('En Preparación','Listo para Retirar','Entregado')` | Estado del pedido (mismos valores que `Pedido::ESTADOS`). |
+| `pedidos` | `estado` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'Pendiente'`, `CHECK IN ('Pendiente','En preparación','Listo','Entregado','Cancelado')` | Estado del pedido (mismos valores que `Pedido::ESTADOS`). |
 | `pedidos` | `alergias` | `VARCHAR(200)` | `NULL` | Alergias o restricciones del cliente (cambio de requerimiento del Hito #1). |
 | `pedidos` | `actualizado_en` | `DATETIME` | `NULL`, `ON UPDATE CURRENT_TIMESTAMP` | Última modificación del pedido. |
 

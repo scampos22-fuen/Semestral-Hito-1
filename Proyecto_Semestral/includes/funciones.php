@@ -49,3 +49,15 @@ function redirigir(string $destino): void
     header("Location: " . $destino);
     exit;
 }
+
+// --- Hito #3: mensajes de éxito/error que vienen de los procesar_*.php ---
+// Muestra $_SESSION["mensaje"] y $_SESSION["errores"] una sola vez.
+function mostrar_mensajes(): void
+{
+    if (!empty($_SESSION["mensaje"])) {
+        echo '<p class="eq04-insignia-disponible" role="status">'
+            . htmlspecialchars($_SESSION["mensaje"], ENT_QUOTES, 'UTF-8') . '</p>';
+    }
+    mostrar_errores($_SESSION["errores"] ?? []);
+    unset($_SESSION["mensaje"], $_SESSION["errores"]);
+}
