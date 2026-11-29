@@ -148,3 +148,53 @@ Proyecto_Semestral/
 1. **Persistencia de Datos:** Migrar los datos encriptados e simulados en `datos_demo.php` a una base de datos relacional (MySQL / MariaDB).
 2. **Control de Errores Visuales:** Integrar el arreglo `$errores` retornado por `Validador` directamente sobre la interfaz de los formularios POST, manteniendo los campos válidos pre-llenados (`$viejo`).
 3. **Cierre de Sesión:** Implementar script `logout.php` con destrucción completa de variables de sesión (`session_destroy`).
+
+---
+---
+
+# Bitácora del Hito #3 — Persistencia con MySQL
+
+**Proyecto:** CafeTrack · Hito #3 (Sistema conectado a MySQL de forma segura)
+
+## Roles rotados del Hito #3
+
+| Integrante | Rol en el Hito #3 | Rama | Prioridad que lidera |
+| :--- | :--- | :--- | :--- |
+| **Eric Alveo** | Desarrollo (PHP y MySQL) — base del repositorio y diseño de datos | `eric/desarrollo` | 1 · Semana 13 |
+| **Francisco Quiñones** | Conexión segura y base del CRUD | `fransisco/Diseno` | 2 · Semana 14 |
+| **Sergio Ceballos** | Seguridad, roles, auditoría y procedimientos | `sergio/repo` | 3 · Semana 15 |
+| **Omar Mojica** | UX/UI, pruebas de seguridad, respaldo e informe | `omar/Calidad` | 4 · Semana 16 |
+
+## Sesión 1 — 28/11/2026 · Base del repositorio y diseño de datos
+
+* **Participantes:** Eric Alveo (responsable de la Prioridad 1).
+* **Rama:** `eric/desarrollo` (actualizada con `main` antes de empezar).
+
+**Qué se hizo:**
+
+1. `.gitignore` creado **antes** de cualquier archivo de configuración: bloquea `config/config.php`, `*.log` y `*.sql.bak`.
+2. Estructura oficial de carpetas: `sql/`, `img/`; `CSS/` renombrada a `css/` (el enlace de `encabezado.php` ya apuntaba a `css/estilos.css` y en Linux fallaba por la mayúscula) y `Bitacora.md` renombrada a `bitacora.md`.
+3. `config/config.example.php` con valores ficticios (`host`, `bd`, `usuario`, `clave`).
+4. `sql/schema.sql` con 7 tablas en 3FN: `roles`, `usuarios`, `categorias`, `productos`, `pedidos`, `pedido_detalle` (N:M) y `auditoria`.
+5. `sql/usuario.sql`: usuario `cafetrack_app` con solo `SELECT`, `INSERT`, `UPDATE`, `DELETE` y `EXECUTE` sobre `cafetrack_db`.
+6. `docs/diagrama_er.png`, `docs/diccionario_datos.md` y la plantilla `docs/matriz_responsabilidades.pdf`.
+
+**Decisiones tomadas:**
+
+* **Entidad principal:** `pedidos`. **Segunda entidad:** `productos`. **N:M:** `pedido_detalle` (un pedido tiene varios productos y un producto está en muchos pedidos).
+* **Campo especial** `modalidad` y **regla de negocio** (retiro entre 07:00 y 16:00, máximo 5 unidades) quedan como `CHECK` en la base de datos, además de la validación en PHP.
+* La cédula del cliente no se guarda en `pedidos` (se obtiene con `JOIN usuarios`) para cumplir 3FN.
+* `ON DELETE RESTRICT` en casi todas las llaves para no perder historial; solo `pedido_detalle → pedidos` usa `CASCADE`.
+
+**Problemas encontrados:**
+
+* La clase `Pedido` del Hito #2 guarda la cédula y un solo plato por pedido; en la base de datos el pedido apunta al usuario y los platos van en `pedido_detalle`. Francisco debe adaptar el CRUD a esta estructura.
+* El tope de 5 unidades **por pedido completo** no se puede hacer con un `CHECK` (suma varias filas): queda para la validación en PHP y el procedimiento con transacción de Sergio.
+
+**Pruebas:** `schema.sql` y `usuario.sql` se ejecutaron dos veces seguidas sobre un MariaDB 10.11 vacío sin errores; se comprobaron los `CHECK`, las llaves foráneas y que `cafetrack_app` no puede hacer `DROP` ni `CREATE`.
+
+**Pendiente (siguiente prioridad):**
+
+* Francisco: clase `Conexion`, `sql/seed.sql` (debe insertar primero los 3 roles y las categorías, y los 5 registros dictados en clase) y CRUD de pedidos y productos.
+* Equipo: asignar revisor y fecha límite a cada tarea en la matriz de responsabilidades.
+* Exportar el modelo también desde MySQL Workbench (Database → Reverse Engineer sobre `cafetrack_db`) para entregar el `.mwb`.
