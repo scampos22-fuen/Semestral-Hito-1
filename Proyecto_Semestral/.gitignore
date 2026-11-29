@@ -7,6 +7,10 @@ config/config.php
 *.log
 *.sql.bak
 
+# Respaldos completos con mysqldump (contienen correos y hashes): ver docs/respaldo.md
+respaldos/
+respaldo_cafetrack_*.sql
+
 # Archivos del sistema operativo y del editor
 Thumbs.db
 desktop.ini
