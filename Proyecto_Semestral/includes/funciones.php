@@ -11,7 +11,7 @@ function mostrar_errores(array $errores): void
     if (empty($errores)) {
         return;
     }
-    echo '<ul class="eq04-errores">';
+    echo '<ul class="eq04-errores" role="alert">';
     foreach ($errores as $error) {
         echo '<li>' . htmlspecialchars($error) . '</li>';
     }
@@ -55,7 +55,7 @@ function redirigir(string $destino): void
 function mostrar_mensajes(): void
 {
     if (!empty($_SESSION["mensaje"])) {
-        echo '<p class="eq04-insignia-disponible" role="status">'
+        echo '<p class="eq04-mensaje-exito" role="status">'
             . htmlspecialchars($_SESSION["mensaje"], ENT_QUOTES, 'UTF-8') . '</p>';
     }
     mostrar_errores($_SESSION["errores"] ?? []);

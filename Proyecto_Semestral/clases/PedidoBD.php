@@ -45,6 +45,7 @@ class PedidoBD
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.modalidad, p.telefono_contacto, p.mesa,
                        p.hora_retiro, p.estado, p.prioridad, p.alergias, u.cedula,
+                       u.nombre AS cliente,
                        GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
                                     ORDER BY pr.nombre SEPARATOR ', ') AS detalle
                   FROM pedidos p
