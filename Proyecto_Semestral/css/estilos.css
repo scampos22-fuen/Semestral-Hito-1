@@ -241,6 +241,16 @@ body {
   flex-wrap: wrap;
 }
 
+/* En una celda de tabla no se usa flex (rompería los bordes de la tabla) */
+td.eq04-acciones {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+td.eq04-acciones > * {
+  margin-right: 0.4rem;
+}
+
 .eq04-form-en-linea {
   display: inline;
 }

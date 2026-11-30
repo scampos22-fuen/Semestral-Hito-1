@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CafeTrack — Informe final del Hito #3</title>
+<!--
+  Fuente de docs/informe_final.pdf. Cada integrante puede editar aquí su
+  reflexión (sección 9) y los datos de la prueba de instalación (sección 7.2).
+  Para regenerar el PDF (desde Proyecto_Semestral):
+  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --no-pdf-header-footer
+     --print-to-pdf="docs\informe_final.pdf" "docs\fuentes\informe_final.html"
+-->
+<style>
+  @page { size: Letter; margin: 15mm 15mm 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #212529; font-size: 10pt; line-height: 1.38; margin: 0; }
+  h1 { font-family: Georgia, serif; color: #1D3557; font-size: 22pt; margin: 0; }
+  h2 { font-family: Georgia, serif; color: #1D3557; font-size: 13.5pt; border-bottom: 2px solid #7B3F00; padding-bottom: 2px; margin: 14px 0 7px; page-break-after: avoid; }
+  h3 { color: #1D3557; font-size: 10.5pt; margin: 9px 0 4px; page-break-after: avoid; }
+  p { margin: 4px 0 6px; }
+  ul, ol { margin: 3px 0 6px; padding-left: 20px; }
+  li { margin: 1px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 5px 0 8px; font-size: 9pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #CCC; padding: 3px 5px; vertical-align: top; text-align: left; }
+  th { background: #1D3557; color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #F6F7F9; }
+  code { font-family: Consolas, monospace; font-size: 8.6pt; background: #F1F1F1; padding: 0 2px; border-radius: 3px; }
+  .portada { border-left: 6px solid #7B3F00; padding: 4px 0 4px 14px; margin-bottom: 10px; }
+  .portada p { margin: 2px 0; color: #444; }
+  .fig { text-align: center; margin: 6px 0 8px; page-break-inside: avoid; }
+  .fig img { max-width: 100%; border: 1px solid #BBB; }
+  .fig .cap { font-size: 8.5pt; color: #555; margin-top: 2px; }
+  .dos { display: flex; gap: 8px; }
+  .dos .fig { flex: 1; }
+  .ok { color: #1B7A4A; font-weight: 700; }
+  .no { color: #B00020; font-weight: 700; }
+  .c { text-align: center; }
+  .reflexion { border: 1px solid #DDD; border-left: 4px solid #457B9D; border-radius: 4px; padding: 5px 9px; margin: 0 0 7px; page-break-inside: avoid; }
+  .reflexion h3 { margin-top: 0; }
+  .firma td { height: 20px; }
+  .salto { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="portada">
+  <h1>CafeTrack — Informe final</h1>
+  <p><strong>Hito #3: Persistencia de datos — Sistema conectado a MySQL de forma segura</strong></p>
+  <p>Desarrollo Web · Universidad Tecnológica de Panamá · Noviembre de 2026</p>
+  <p><strong>Equipo:</strong> Eric Alveo (<code>eric/desarrollo</code>) · Francisco Quiñones (<code>fransisco/Diseno</code>) · Sergio Ceballos (<code>sergio/repo</code>) · Omar Mojica (<code>omar/Calidad</code>)</p>
+</div>
+
+<h2>1. Resumen</h2>
+<p>CafeTrack es el sistema de pedidos de la cafetería universitaria. En el Hito #2 funcionaba con arreglos de demostración en PHP. En el Hito #3 todos los datos viven en <strong>MariaDB/MySQL</strong> y la aplicación se conecta con PDO usando un usuario de mínimo privilegio. Lo que se hizo:</p>
+<ul>
+  <li>Las consultas usan sentencias preparadas.</li>
+  <li>Los permisos se verifican en el servidor en cada petición.</li>
+  <li>Las acciones quedan registradas en una tabla de auditoría.</li>
+  <li>El registro de pedidos se hace con un procedimiento almacenado transaccional.</li>
+  <li>Se implementó el cambio de requerimiento de la semana 15: la prioridad <em>urgente</em> en la cola de cocina.</li>
+</ul>
+<p>El trabajo se dividió en cuatro prioridades, una por integrante, y cada una se integró a <code>main</code> mediante un Pull Request revisado:</p>
+<table>
+  <tr><th>Prioridad</th><th>Responsable</th><th>Entregables principales</th></tr>
+  <tr><td>1 · Semana 13</td><td>Eric Alveo</td><td><code>.gitignore</code>, <code>config.example.php</code>, <code>schema.sql</code> (7 tablas 3FN), <code>usuario.sql</code>, diagrama ER, diccionario de datos</td></tr>
+  <tr><td>2 · Semana 14</td><td>Francisco Quiñones</td><td>Clase <code>Conexion</code> (PDO), <code>seed.sql</code> con los 5 registros dictados, CRUD de pedidos y productos con 2 JOIN</td></tr>
+  <tr><td>3 · Semana 15</td><td>Sergio Ceballos</td><td>Login/registro contra MySQL, roles en el servidor, auditoría, <code>procedimientos.sql</code>, lista blanca de <code>ORDER BY</code>, cambio de prioridad</td></tr>
+  <tr><td>4 · Semana 16</td><td>Omar Mojica</td><td>Integración visual, buscador/filtros/paginación con <code>LIMIT/OFFSET</code>, borrado por POST, errores amigables, respaldo, 16 pruebas de seguridad, este informe</td></tr>
+</table>
+
+<h2>2. Diagrama entidad-relación y decisiones de diseño</h2>
+<div class="fig"><img src="../diagrama_er.png" alt="Diagrama ER" style="max-height:330px"><div class="cap">Figura 1. Modelo de <code>cafetrack_db</code> (fuente: <code>sql/schema.sql</code>; imagen: <code>docs/diagrama_er.png</code>).</div></div>
+<ul>
+  <li><strong>Entidad principal</strong> <code>pedidos</code>, <strong>segunda entidad</strong> <code>productos</code> y relación <strong>N:M</strong> mediante <code>pedido_detalle</code>: un pedido tiene varios productos y un producto aparece en muchos pedidos. <code>precio_unitario</code> guarda el precio del momento de la venta.</li>
+  <li><strong>3FN:</strong> la cédula y el nombre del cliente no se repiten en <code>pedidos</code>; se obtienen con <code>JOIN usuarios</code>. Roles y categorías son catálogos propios.</li>
+  <li><strong>Integridad en la base de datos, no solo en PHP:</strong> los <code>CHECK</code> validan:
+    <ul>
+      <li>la modalidad y su dato obligatorio (teléfono o mesa), en <code>ck_pedidos_modalidad_datos</code>;</li>
+      <li>la hora de retiro entre 07:00 y 16:00, en <code>ck_pedidos_hora_retiro</code>;</li>
+      <li>de 1 a 5 unidades por línea, en <code>ck_detalle_cantidad</code>;</li>
+      <li>los valores permitidos de estado y prioridad.</li>
+    </ul></li>
+  <li><strong>Llaves foráneas con <code>ON DELETE RESTRICT</code></strong> para no perder historial. La única excepción es <code>pedido_detalle → pedidos</code>, con <code>CASCADE</code>: al borrar un pedido se borran sus líneas.</li>
+  <li><strong>Cambio de requerimiento (semana 15):</strong> se agregó la columna <code>prioridad</code> con <code>ALTER TABLE</code> (<code>schema.sql:257-258</code>) y el índice <code>ix_pedidos_cola (prioridad, hora_retiro)</code>, que sirve a la consulta <code>ORDER BY CASE WHEN prioridad='urgente' THEN 0 ELSE 1 END, hora_retiro</code>.</li>
+  <li><strong>Transacción:</strong> <code>sp_registrar_pedido</code> inserta el pedido y su detalle y descuenta el stock entre <code>START TRANSACTION</code> y <code>COMMIT</code>. Usa <code>FOR UPDATE</code> sobre el producto y un <code>EXIT HANDLER</code> con <code>ROLLBACK</code> y <code>RESIGNAL</code>.</li>
+</ul>
+
+<h2>3. Diccionario de datos (resumen)</h2>
+<p>El detalle de cada campo (tipo, restricciones y descripción) está en <code>docs/diccionario_datos.md</code>. Todas las tablas usan InnoDB y <code>utf8mb4_unicode_ci</code>.</p>
+<table>
+  <tr><th>Tabla</th><th>Tipo</th><th>Llave primaria / foráneas</th><th>Restricciones destacadas</th></tr>
+  <tr><td><code>roles</code></td><td>Catálogo</td><td>PK <code>id_rol</code></td><td><code>nombre</code> UNIQUE, CHECK IN ('usuario','cocina','admin')</td></tr>
+  <tr><td><code>usuarios</code></td><td>Usuarios</td><td>PK <code>id_usuario</code>; FK <code>id_rol</code></td><td><code>cedula</code> y <code>correo</code> UNIQUE; cédula con REGEXP; <code>clave_hash</code> (bcrypt); <code>activo</code> 0/1</td></tr>
+  <tr><td><code>categorias</code></td><td>Catálogo</td><td>PK <code>id_categoria</code></td><td><code>nombre</code> UNIQUE</td></tr>
+  <tr><td><code>productos</code></td><td>Segunda entidad</td><td>PK <code>id_producto</code>; FK <code>id_categoria</code></td><td><code>nombre</code> UNIQUE; <code>precio</code> entre 0.50 y 20.00; <code>stock</code> de 0 a 200</td></tr>
+  <tr><td><code>pedidos</code></td><td>Entidad principal</td><td>PK <code>id_pedido</code>; FK <code>id_usuario</code></td><td><code>codigo</code> UNIQUE (<code>PED-3101</code>); modalidad + teléfono/mesa; hora 07:00–16:00; estado; prioridad</td></tr>
+  <tr><td><code>pedido_detalle</code></td><td>Intermedia N:M</td><td>PK <code>id_detalle</code>; 2 FK; UNIQUE (<code>id_pedido</code>, <code>id_producto</code>)</td><td>cantidad 1–5; <code>precio_unitario</code> &gt; 0; CASCADE solo hacia <code>pedidos</code></td></tr>
+  <tr><td><code>auditoria</code></td><td>Registro de acciones</td><td>PK <code>id_auditoria</code>; FK opcional <code>id_usuario</code></td><td>acción, tabla, id del registro, detalle, IP y fecha</td></tr>
+</table>
+
+<h2>4. Mapa de seguridad OWASP Top 10 (2021)</h2>
+<p>Cada riesgo aparece con el archivo y la línea exacta donde se mitiga. Las líneas corresponden al estado final de la rama <code>omar/Calidad</code>.</p>
+<table>
+  <tr><th style="width:21%">Riesgo OWASP</th><th>Mitigación implementada</th><th style="width:33%">Archivo : línea</th></tr>
+  <tr><td><strong>A01</strong> Control de acceso roto</td><td>Rol verificado en el servidor en cada petición (sin sesión → login; rol insuficiente → 403). El cliente solo ve sus pedidos; un pedido ajeno se responde como “no existe”. Borrar solo por POST (GET → 405).</td><td><code>includes/seguridad.php:41</code> (<code>requerir_rol</code>), <code>:57</code> (<code>exigir_post</code>), <code>:78</code> (403); <code>panel.php:7</code>; <code>reporte.php:8</code>; <code>auditoria.php:7</code>; <code>principal-detalle.php:13</code>; <code>procesar_principal.php:83-84</code>; <code>procesar-eliminar-pedido.php:13</code></td></tr>
+  <tr><td><strong>A02</strong> Fallas criptográficas</td><td>Contraseñas con <code>password_hash</code> (bcrypt) y <code>password_verify</code>. Token CSRF con <code>random_bytes(32)</code>. Credenciales de la BD fuera del repositorio.</td><td><code>procesar_registro.php:32</code>; <code>procesar_login.php:36</code>; <code>includes/csrf.php:11</code>; <code>.gitignore:4</code></td></tr>
+  <tr><td><strong>A03</strong> Inyección (SQL)</td><td>24 sentencias preparadas sin concatenar datos; prepares reales (<code>EMULATE_PREPARES=false</code>). <code>LIMIT</code> y <code>OFFSET</code> como <code>PARAM_INT</code>. Comodines de <code>LIKE</code> escapados. Lista blanca para <code>ORDER BY</code>. Procedimientos con <code>CALL</code> parametrizado.</td><td><code>clases/Conexion.php:41</code>; <code>clases/UsuarioBD.php:23</code>; <code>clases/PedidoBD.php:40, 89-92, 184</code>; <code>clases/ProductoBD.php:22, 33</code></td></tr>
+  <tr><td><strong>A03</strong> Inyección (XSS)</td><td>Toda salida pasa por <code>sanear()</code> = <code>htmlspecialchars(…, ENT_QUOTES, 'UTF-8')</code> (71 usos). <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> se guarda tal cual y se muestra como texto.</td><td><code>includes/funciones.php:78-80</code>; <code>panel.php</code>, <code>includes/tabla_pedidos.php</code>, <code>principal-detalle.php</code></td></tr>
+  <tr><td><strong>A04</strong> Diseño inseguro</td><td>Reglas de negocio repetidas en tres capas: PHP (<code>Validador</code>, <code>Pedido</code>), <code>CHECK</code> en la BD y el procedimiento. La transacción con <code>FOR UPDATE</code> evita vender stock dos veces. El registro público nunca asigna el rol admin.</td><td><code>sql/schema.sql:159-163, 202</code>; <code>sql/procedimientos.sql:52, 70</code>; <code>procesar_registro.php:35</code></td></tr>
+  <tr><td><strong>A05</strong> Configuración insegura</td><td><code>display_errors</code> apagado y manejador global de excepciones (página genérica). Página 503 si MySQL cae. <code>.htaccess</code> con <code>Require all denied</code> en <code>clases/</code>, <code>includes/</code> y <code>config/</code>, y la constante <code>ACCESO</code> en cada archivo interno.</td><td><code>includes/errores.php:17, 27</code>; <code>clases/Conexion.php:57</code>; <code>clases/.htaccess:1</code>; <code>includes/funciones.php:2</code></td></tr>
+  <tr><td><strong>A05/A01</strong> CSRF</td><td>Token por sesión en todos los formularios POST, comparado con <code>hash_equals</code>. Cierre de sesión también por POST.</td><td><code>includes/csrf.php:25</code>; <code>procesar-eliminar-pedido.php:15</code>; <code>procesar-eliminar-producto.php:15</code></td></tr>
+  <tr><td><strong>A07</strong> Fallas de identificación</td><td>Mensaje único “Correo o contraseña incorrectos”. <code>session_regenerate_id(true)</code> al iniciar sesión. <code>session_destroy()</code> y borrado de la cookie al salir. Contraseña de 8 a 50 caracteres.</td><td><code>procesar_login.php:36, 46</code>; <code>logout.php:27</code>; <code>procesar_registro.php:27</code></td></tr>
+  <tr><td><strong>A09</strong> Registro y monitoreo</td><td>La tabla <code>auditoria</code> registra quién hizo qué y cuándo (altas, cambios, bajas, inicios de sesión y fallos). Los errores técnicos van a <code>error_log()</code>.</td><td><code>clases/Auditoria.php:24</code>; <code>procesar_login.php:38, 50</code>; <code>clases/Conexion.php:10</code></td></tr>
+  <tr><td>Mínimo privilegio (BD)</td><td><code>cafetrack_app</code> solo tiene <code>SELECT, INSERT, UPDATE, DELETE, EXECUTE</code>; no puede ejecutar <code>DROP</code>, <code>ALTER</code> ni <code>GRANT</code> (caso CP16).</td><td><code>sql/usuario.sql:27</code></td></tr>
+</table>
+
+<h2>5. Matriz de permisos implementada</h2>
+<table>
+  <tr><th>Página o acción</th><th class="c">Visitante</th><th class="c">usuario (cliente)</th><th class="c">cocina</th><th class="c">admin</th></tr>
+  <tr><td><code>index.php</code> (menú en vivo), <code>login.php</code>, <code>registro.php</code></td><td class="c ok">Sí</td><td class="c ok">Sí</td><td class="c ok">Sí</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>principal-listado.php</code>, <code>buscar.php</code>, <code>filtrar.php</code></td><td class="c no">→ login</td><td class="c">Solo los suyos</td><td class="c ok">Todos</td><td class="c ok">Todos</td></tr>
+  <tr><td><code>principal-detalle.php</code></td><td class="c no">→ login</td><td class="c">Solo los suyos</td><td class="c ok">Sí</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>principal-formulario.php</code> (crear pedido)</td><td class="c no">→ login</td><td class="c">A su nombre</td><td class="c ok">Sí + prioridad</td><td class="c ok">Sí + prioridad</td></tr>
+  <tr><td>Editar pedido / cambiar estado</td><td class="c no">→ login</td><td class="c no">403</td><td class="c ok">Sí</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>panel.php</code> (cola de cocina)</td><td class="c no">→ login</td><td class="c no">403</td><td class="c ok">Sí</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>productos-listado.php</code></td><td class="c no">→ login</td><td class="c no">403</td><td class="c">Solo ver</td><td class="c ok">Sí</td></tr>
+  <tr><td>Crear/editar/eliminar producto, eliminar pedido (solo POST + CSRF)</td><td class="c no">→ login</td><td class="c no">403</td><td class="c no">403</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>reporte.php</code> (<code>sp_resumen_ventas</code>), <code>auditoria.php</code></td><td class="c no">→ login</td><td class="c no">403</td><td class="c no">403</td><td class="c ok">Sí</td></tr>
+  <tr><td><code>perfil.php</code>, cerrar sesión (POST)</td><td class="c no">→ login</td><td class="c ok">Sí</td><td class="c ok">Sí</td><td class="c ok">Sí</td></tr>
+</table>
+
+<h2>6. Pruebas y capturas</h2>
+<p>El plan completo, con 16 casos y su evidencia, está en <code>docs/pruebas_seguridad.pdf</code>; los 16 fueron aprobados. Además se recorrieron las 24 URL del sistema con los cuatro perfiles: cero <em>Warning</em> o <em>Notice</em> y cero errores SQL en pantalla o en <code>error_log</code>. El respaldo y la restauración se documentan en <code>docs/respaldo.md</code>: el conteo de filas, las tildes y los procedimientos coinciden antes y después.</p>
+<table>
+  <tr><th>Categoría</th><th>Casos</th><th>Resultado</th></tr>
+  <tr><td>Inyección SQL: login, buscador, <code>ORDER BY</code>, id</td><td>CP01–CP04</td><td class="ok">4/4 aprobados</td></tr>
+  <tr><td>XSS almacenado y reflejado (incluye <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code>)</td><td>CP05–CP07</td><td class="ok">3/3 aprobados</td></tr>
+  <tr><td>Acceso sin sesión, rol insuficiente, borrado por GET, CSRF</td><td>CP08–CP11</td><td class="ok">4/4 aprobados</td></tr>
+  <tr><td>Contraseñas inválidas, escalada de rol, datos malformados</td><td>CP12–CP14</td><td class="ok">3/3 aprobados</td></tr>
+  <tr><td>Caída de MySQL y mínimo privilegio</td><td>CP15–CP16</td><td class="ok">2/2 aprobados</td></tr>
+</table>
+<div class="fig"><img src="../evidencias/pruebas/cp06.png" alt="Cola de cocina" style="max-height:290px"><div class="cap">Figura 2. Cola de cocina: el urgente PED-3103 (13:30) aparece antes que PED-3102 (normal, 11:45); el nombre <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> y el <code>&lt;script&gt;</code> se ven como texto plano.</div></div>
+<div class="fig"><img src="../evidencias/informe/listado_paginado.png" alt="Listado paginado" style="max-height:300px"><div class="cap">Figura 3. Historial de pedidos con paginación en SQL (<code>LIMIT 5 OFFSET 0</code>) y botón Eliminar por POST con confirmación.</div></div>
+<div class="dos">
+  <div class="fig"><img src="../evidencias/pruebas/cp10.png" alt="GET bloqueado" style="max-height:200px"><div class="cap">Figura 4. Eliminar por GET: 405 y ningún dato borrado.</div></div>
+  <div class="fig"><img src="../evidencias/pruebas/cp15.png" alt="MySQL caido" style="max-height:200px"><div class="cap">Figura 5. MySQL caído: página 503 sin datos técnicos.</div></div>
+</div>
+
+<h2>7. Manual de instalación</h2>
+<h3>7.1 Pasos</h3>
+<ol>
+  <li>Instalar <strong>XAMPP 8.2 o superior</strong> (Apache + PHP 8 + MariaDB) y encender <em>Apache</em> y <em>MySQL</em> en el panel de control.</li>
+  <li>Clonar el repositorio dentro de <code>C:\xampp\htdocs\</code>: <code>git clone https://github.com/scampos22-fuen/Semestral-Hito-1.git</code></li>
+  <li>Abrir una terminal en <code>C:\xampp\mysql\bin</code> y ejecutar los scripts <strong>en este orden</strong>, cambiando la ruta por la del proyecto:
+    <br><code>mysql -u root -p --default-character-set=utf8mb4 &lt; …\Proyecto_Semestral\sql\schema.sql</code>
+    <br><code>mysql -u root -p --default-character-set=utf8mb4 cafetrack_db &lt; …\sql\seed.sql</code>
+    <br><code>mysql -u root -p --default-character-set=utf8mb4 cafetrack_db &lt; …\sql\procedimientos.sql</code>
+    <br><code>mysql -u root -p &lt; …\sql\usuario.sql</code> (antes, cambiar <code>CLAVE_FICTICIA_CAMBIAR</code> por una contraseña propia).</li>
+  <li>Copiar <code>config/config.example.php</code> como <code>config/config.php</code> y escribir en <code>'clave'</code> la misma contraseña del paso 3. Este archivo no se sube a GitHub.</li>
+  <li>Abrir <code>http://localhost/Semestral-Hito-1/Proyecto_Semestral/</code> e iniciar sesión con <code>admin@cafetrack.test</code> / <code>Admin2026!</code>, <code>cocina@cafetrack.test</code> / <code>Cocina2026!</code> o un cliente del seed / <code>Cliente2026!</code>.</li>
+  <li>Comprobar: en el <em>Panel Cocina</em> el pedido PED-3103 aparece primero y marcado como <strong>URGENTE</strong>.</li>
+</ol>
+<p><strong>Problemas frecuentes:</strong></p>
+<ul>
+  <li>“No fue posible conectar con el sistema”: revisar que MySQL esté encendido y que la clave de <code>config.php</code> sea la de <code>usuario.sql</code>.</li>
+  <li>Tildes con símbolos raros: faltó <code>--default-character-set=utf8mb4</code> al ejecutar los scripts.</li>
+  <li>En PowerShell, <code>&lt;</code> no funciona: usar <code>cmd /c "mysql … &lt; archivo.sql"</code>.</li>
+</ul>
+<h3>7.2 Prueba de instalación por un tercero</h3>
+<p>El equipo siguió estos pasos sobre una base vacía de MariaDB 10.11 y la instalación terminó sin errores. Para validar el manual, una persona ajena a su redacción debe seguirlo en otra computadora y anotar aquí el resultado:</p>
+<table class="firma">
+  <tr><th style="width:30%">Probado por</th><th style="width:18%">Fecha</th><th style="width:22%">Equipo / SO</th><th>Resultado y observaciones</th></tr>
+  <tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+</table>
+
+<h2>8. Limitaciones y mejoras propuestas</h2>
+<ul>
+  <li><strong>Sin límite de intentos de inicio de sesión:</strong> la fuerza bruta solo la frena el costo de bcrypt. Mejora: contar los <code>LOGIN_FALLIDO</code> de la auditoría por correo e IP y bloquear temporalmente.</li>
+  <li><strong>Recuperación de contraseña:</strong> <code>recuperar.php</code> es una maqueta, no envía correos. Mejora: token de un solo uso con vencimiento, enviado por correo.</li>
+  <li><strong>Pedidos de un solo producto:</strong> la BD admite varios productos por pedido (N:M), pero el formulario crea uno a la vez. Mejora: un “carrito” y que el procedimiento reciba varias líneas.</li>
+  <li><strong>Confirmación con <code>confirm()</code>:</strong> depende de JavaScript. Mejora: una página de confirmación en el servidor. El borrado sigue protegido por POST, CSRF y el rol admin.</li>
+  <li><strong>Cookies de sesión:</strong> falta fijar <code>HttpOnly</code>, <code>SameSite=Strict</code> y <code>Secure</code> (con HTTPS) mediante <code>session_set_cookie_params()</code>.</li>
+  <li><strong>Respaldo manual:</strong> programar <code>mysqldump</code> diario con el Programador de tareas de Windows y probar la restauración cada mes.</li>
+</ul>
+
+<h2>9. Reflexiones individuales</h2>
+<div class="reflexion"><h3>Eric Alveo — Base del repositorio y diseño de datos</h3>
+<p>Diseñar primero la base de datos me obligó a pensar el sistema completo antes de programar. Separar el pedido de sus productos en <code>pedido_detalle</code> y llevar las reglas de negocio a <code>CHECK</code> hizo que muchos errores se detuvieran en la propia base, aunque el PHP fallara. Aprendí que el <code>.gitignore</code> tiene que existir antes que el archivo de credenciales y que un buen diccionario de datos le ahorra preguntas a todo el equipo. Para la próxima vez, validaría el modelo con los datos reales desde el inicio: los registros dictados en clase obligaron a ajustar el schema en la segunda semana.</p></div>
+<div class="reflexion"><h3>Francisco Quiñones — Conexión segura y CRUD</h3>
+<p>Mi parte fue el puente entre el diseño y la aplicación: la clase <code>Conexion</code> y los dos CRUD. Entendí por qué el usuario nunca debe ver <code>$e-&gt;getMessage()</code> y por qué conviene una sola conexión por petición. Adaptar los cinco registros dictados (apóstrofes, ñ, <code>&amp;</code> y etiquetas HTML) me enseñó que los datos de prueba difíciles encuentran errores que los datos “bonitos” esconden. Lo que más me costó fue mantener el código del Hito #2 funcionando mientras cambiaba su origen de datos; ahora valoro más hacer cambios pequeños y probar cada uno.</p></div>
+<div class="reflexion"><h3>Sergio Ceballos — Seguridad, roles, auditoría y procedimientos</h3>
+<p>Al revisar los permisos descubrí que ocultar un enlace del menú no protege nada: cualquiera podía escribir la URL o registrarse como administrador. Pasar el control al servidor con <code>requerir_rol()</code> en cada página fue el cambio más importante de mi prioridad. Con los procedimientos almacenados entendí para qué sirve una transacción: o se guarda el pedido con su detalle y su stock, o no se guarda nada. Coordinar las ramas y los Pull Requests también me enseñó a escribir commits claros, que se entiendan sin tener que preguntar.</p></div>
+<div class="reflexion"><h3>Omar Mojica — UX/UI, pruebas de seguridad, respaldo e informe</h3>
+<p>Probar el sistema como lo haría un atacante cambió mi forma de verlo. Enviar un arreglo donde se espera un número, abrir un borrado con GET o apagar MySQL mostró defectos que no se notaban usando la aplicación normalmente, como los <em>Warning</em> visibles y la página en blanco sin base de datos, y pudimos corregirlos antes de entregar. Pasar la paginación a <code>LIMIT/OFFSET</code> me enseñó que los enteros también deben ir como parámetros preparados. Al hacer el respaldo comprobé que un respaldo solo sirve si se ha restaurado al menos una vez.</p></div>
+
+<h2>10. Declaración de uso de herramientas de apoyo</h2>
+<p>El equipo usó Git/GitHub, XAMPP, MySQL Workbench, Visual Studio Code y un asistente de IA (Claude) como apoyo para:</p>
+<ul>
+  <li>revisar código y proponer correcciones;</li>
+  <li>redactar la documentación;</li>
+  <li>automatizar las pruebas con <code>curl</code> y generar las capturas.</li>
+</ul>
+<p>Todo el código y los documentos fueron revisados, probados y entendidos por los integrantes antes de cada Pull Request. Cada integrante puede explicar y modificar cualquier parte del sistema en la sustentación.</p>
+
+</body>
+</html>

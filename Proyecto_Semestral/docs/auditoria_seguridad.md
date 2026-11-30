@@ -90,3 +90,24 @@ Otras medidas:
 * El registro público ya no deja elegir el rol: siempre crea un cliente.
 * El cliente no puede crear pedidos a nombre de otra persona, porque se ignora la cédula que envíe.
 * Cerrar sesión requiere `POST` con token CSRF.
+
+## 6. Actualización de la Prioridad 4 (Omar Mojica)
+
+Cambios en el inventario de la sección 1 después de migrar el buscador, los filtros y la paginación a MySQL:
+
+| Archivo | Método | Cambio | Parámetros |
+| :--- | :--- | :--- | :--- |
+| `clases/PedidoBD.php` | `listar()` | **Eliminado**: lo reemplazan `contar()` y `buscar()` con filtros vacíos | — |
+| `clases/PedidoBD.php` | `contar()` | **Nuevo**: `SELECT COUNT(*)` con el mismo `WHERE` del buscador | `:todos`, `:usuario`, `:texto`, `:like_codigo`, `:like_cliente`, `:like_producto`, `:modalidad`, `:modalidad_eq`, `:estado`, `:estado_eq` |
+| `clases/PedidoBD.php` | `buscar()` | **Nuevo**: página de resultados con `LIMIT :limite OFFSET :offset` | los anteriores, más `:limite` y `:offset` como `PDO::PARAM_INT` |
+| `clases/ProductoBD.php` | `contarPedidos()` | **Nuevo**: dependencias del producto en `pedido_detalle` antes de borrarlo | `:id` |
+
+**Resultado actualizado:** 24 sentencias preparadas y 0 consultas con datos del usuario concatenados. En `LIKE` se escapan `%` y `_` con `addcslashes()`, de modo que el usuario no puede convertir su texto en un comodín.
+
+Otras medidas agregadas:
+
+* `buscar.php` y `filtrar.php` ahora exigen sesión (`requerir_rol(ROLES_TODOS)`), y el cliente solo ve sus pedidos.
+* `exigir_post()` responde `405` si se abre un script de borrado con GET.
+* `includes/errores.php` apaga `display_errors` y muestra una página genérica ante cualquier excepción.
+
+Las pruebas que verifican estas medidas están en `docs/pruebas_seguridad.pdf`.
