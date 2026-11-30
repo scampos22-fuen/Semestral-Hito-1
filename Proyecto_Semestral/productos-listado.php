@@ -60,16 +60,18 @@ $enlaceOrden = function (string $col, string $texto) use ($orden, $dir): string 
             <td>$<?php echo number_format((float) $p["precio"], 2); ?></td>
             <td><?php echo (int) $p["stock"]; ?></td>
             <td><?php echo sanear($p["info_alergenos"]); ?></td>
-            <td>
+            <td class="eq04-acciones">
 <?php if ($esAdmin): ?>
               <a href="secundaria-formulario.php?id=<?php echo (int) $p["id_producto"]; ?>">Editar</a>
               <!-- Eliminar SIEMPRE por POST con confirmación, nunca con un enlace GET -->
-              <form action="procesar-eliminar-producto.php" method="post"
-                    onsubmit="return confirm('¿Eliminar este producto?');" style="display:inline">
+              <form action="procesar-eliminar-producto.php" method="post" class="eq04-form-en-linea"
+                    onsubmit="return confirm('¿Eliminar el producto <?php echo sanear(addslashes($p["nombre"])); ?>?');">
                 <?php echo csrf_campo(); ?>
                 <input type="hidden" name="id_producto" value="<?php echo (int) $p["id_producto"]; ?>">
-                <button type="submit">Eliminar</button>
+                <button type="submit" class="eq04-boton-peligro">Eliminar</button>
               </form>
+<?php else: ?>
+              <span class="eq04-texto-ayuda">Solo lectura</span>
 <?php endif; ?>
             </td>
           </tr>

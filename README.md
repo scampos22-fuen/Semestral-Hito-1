@@ -1,5 +1,95 @@
 # Semestral-Hito-1
 
+# CafeTrack — Hito #3: Sistema conectado a MySQL de forma segura
+
+**CafeTrack** gestiona los pedidos de la cafetería universitaria. En el Hito #3 todos los datos están en **MariaDB/MySQL**, y la aplicación se conecta con **PDO** usando el usuario de mínimo privilegio `cafetrack_app`. Además:
+
+* todas las consultas son sentencias preparadas;
+* los roles se verifican en el servidor en cada petición;
+* las acciones quedan registradas en una tabla de auditoría;
+* hay procedimientos almacenados con transacción y paginación con `LIMIT`/`OFFSET`;
+* la cola de cocina ordena primero los pedidos **urgentes** (cambio de requerimiento de la semana 15).
+
+**Equipo:** Eric Alveo (`eric/desarrollo`) · Francisco Quiñones (`fransisco/Diseno`) · Sergio Ceballos (`sergio/repo`) · Omar Mojica (`omar/Calidad`)
+
+## Requisitos
+
+* XAMPP 8.2 o superior: Apache, PHP 8 con la extensión `pdo_mysql` y MariaDB 10.4+ (o MySQL 8).
+* Git, para clonar el repositorio.
+
+## Manual de instalación
+
+1. **Encender** Apache y MySQL desde el panel de control de XAMPP.
+2. **Clonar** el proyecto dentro de `htdocs`:
+   ```bash
+   cd C:\xampp\htdocs
+   git clone https://github.com/scampos22-fuen/Semestral-Hito-1.git
+   ```
+3. **Elegir la contraseña del usuario de la aplicación.** En `Proyecto_Semestral/sql/usuario.sql`, cambiar `CLAVE_FICTICIA_CAMBIAR` por una contraseña propia, sin subir ese cambio a GitHub.
+4. **Crear la base de datos.** Abrir CMD en `C:\xampp\mysql\bin` y ejecutar en este orden:
+   ```bat
+   mysql -u root -p --default-character-set=utf8mb4 < C:\xampp\htdocs\Semestral-Hito-1\Proyecto_Semestral\sql\schema.sql
+   mysql -u root -p --default-character-set=utf8mb4 cafetrack_db < C:\xampp\htdocs\Semestral-Hito-1\Proyecto_Semestral\sql\seed.sql
+   mysql -u root -p --default-character-set=utf8mb4 cafetrack_db < C:\xampp\htdocs\Semestral-Hito-1\Proyecto_Semestral\sql\procedimientos.sql
+   mysql -u root -p < C:\xampp\htdocs\Semestral-Hito-1\Proyecto_Semestral\sql\usuario.sql
+   ```
+   En una instalación limpia de XAMPP, `root` no tiene contraseña: basta con pulsar Enter cuando la pida. En PowerShell, `<` no funciona; use `cmd /c "mysql ... < archivo.sql"`.
+5. **Configurar la conexión.** Copiar `Proyecto_Semestral/config/config.example.php` como `Proyecto_Semestral/config/config.php` y escribir en `'clave'` la contraseña del paso 3. `config.php` está en `.gitignore` y nunca se sube.
+6. **Abrir** <http://localhost/Semestral-Hito-1/Proyecto_Semestral/> e iniciar sesión:
+
+   | Rol | Correo | Contraseña |
+   | --- | --- | --- |
+   | admin | `admin@cafetrack.test` | `Admin2026!` |
+   | cocina | `cocina@cafetrack.test` | `Cocina2026!` |
+   | usuario (cliente) | `diego.quintero@cafetrack.test` (u otro cliente del seed) | `Cliente2026!` |
+
+   Estas cuentas son **solo para pruebas locales**; no son las credenciales de la base de datos.
+7. **Verificar:** en *Panel Cocina* el pedido **PED-3103** (urgente, 13:30) debe aparecer antes que **PED-3102** (normal, 11:45).
+
+**Si algo falla:**
+
+* *“No fue posible conectar con el sistema”*: MySQL está apagado o la clave de `config.php` no coincide con la de `usuario.sql`. El detalle técnico queda en el log de errores de Apache/PHP.
+* *Tildes con símbolos raros*: faltó `--default-character-set=utf8mb4` al ejecutar los scripts.
+* *Base ya instalada antes del cambio de prioridad*: ejecutar `sql/cambio_requerimiento.sql`.
+
+## Respaldo y restauración
+
+```bat
+mysqldump -u root -p --databases cafetrack_db --routines --triggers --single-transaction --default-character-set=utf8mb4 --result-file=respaldo_cafetrack_AAAAMMDD.sql
+mysql -u root -p --default-character-set=utf8mb4 < respaldo_cafetrack_AAAAMMDD.sql
+```
+
+La explicación de cada opción y la evidencia de una restauración exitosa están en [`docs/respaldo.md`](Proyecto_Semestral/docs/respaldo.md).
+
+## Documentación del Hito #3
+
+| Documento | Contenido |
+| --- | --- |
+| [`docs/informe_final.pdf`](Proyecto_Semestral/docs/informe_final.pdf) | Informe final: ER, diccionario, mapa OWASP, permisos, pruebas, instalación, reflexiones |
+| [`docs/pruebas_seguridad.pdf`](Proyecto_Semestral/docs/pruebas_seguridad.pdf) | 16 casos de prueba de seguridad con capturas |
+| [`docs/auditoria_seguridad.md`](Proyecto_Semestral/docs/auditoria_seguridad.md) | Inventario de consultas preparadas, XSS y matriz de acceso |
+| [`docs/diccionario_datos.md`](Proyecto_Semestral/docs/diccionario_datos.md) · [`docs/diagrama_er.png`](Proyecto_Semestral/docs/diagrama_er.png) | Modelo de datos |
+| [`docs/respaldo.md`](Proyecto_Semestral/docs/respaldo.md) | Respaldo y restauración |
+| [`docs/bitacora.md`](Proyecto_Semestral/docs/bitacora.md) | Bitácora de las cuatro sesiones del Hito #3 |
+
+## Declaración de uso de herramientas de apoyo e IA
+
+Herramientas usadas en el Hito #3:
+
+* **Git y GitHub:** ramas por integrante y Pull Requests revisados.
+* **XAMPP (Apache, PHP, MariaDB), MySQL Workbench y Visual Studio Code.**
+* **Microsoft Edge en modo headless:** generó las capturas y los PDF a partir de HTML.
+* **Asistente de IA (Claude, de Anthropic):** sirvió de apoyo para:
+  * revisar el código y proponer correcciones;
+  * redactar la documentación (bitácora, informe, plan de pruebas y este README);
+  * automatizar las pruebas con `curl` sobre una base de datos de prueba.
+
+Todo lo generado con apoyo de la IA fue leído, ejecutado y verificado por el equipo antes de integrarlo, y cada integrante puede explicar y modificar cualquier parte del sistema. Las pruebas de seguridad y la restauración del respaldo se ejecutaron de verdad sobre el sistema; los resultados documentados son los obtenidos, no supuestos.
+
+---
+
+# Historial del Hito #2
+
 **CafeTrack** es una aplicacion web interactiva orientada a la gestion y seguimiento de pepdidos en cafeteria, EN este **Hito #2**, el sistema evoluciono desde maquetas estaticas en HTML5 hacia una arquitectura modular en **PHP**, integrando programcion orientada a objetos POO, validacion avanzada de datos en el servidor, gestion de sesiones por roles y estrictos controles de seguridad.
 
 ---

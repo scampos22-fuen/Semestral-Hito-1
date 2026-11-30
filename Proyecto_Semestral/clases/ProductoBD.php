@@ -103,6 +103,16 @@ class ProductoBD
         return $stmt->rowCount() === 1;
     }
 
+    // Cuántas líneas de pedido usan este producto (dependencias en la N:M)
+    public static function contarPedidos(int $id): int
+    {
+        $stmt = Conexion::obtener()->prepare(
+            'SELECT COUNT(DISTINCT id_pedido) FROM pedido_detalle WHERE id_producto = :id'
+        );
+        $stmt->execute([':id' => $id]);
+        return (int) $stmt->fetchColumn();
+    }
+
     private static function parametros(Producto $p): array
     {
         return [

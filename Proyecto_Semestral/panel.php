@@ -24,7 +24,8 @@ require_once __DIR__ . "/includes/encabezado.php";
           <tr>
             <th scope="col">Prioridad</th>
             <th scope="col"># Orden</th>
-            <th scope="col">Cliente ID</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Cédula</th>
             <th scope="col">Detalle</th>
             <th scope="col">Modalidad</th>
             <th scope="col">Hora Retiro</th>
@@ -35,16 +36,18 @@ require_once __DIR__ . "/includes/encabezado.php";
         </thead>
         <tbody>
 <?php if (!$cola): ?>
-          <tr><td colspan="9">No hay pedidos pendientes.</td></tr>
+          <tr><td colspan="10">No hay pedidos pendientes.</td></tr>
 <?php endif; ?>
 <?php foreach ($cola as $p): ?>
 <?php
     $contacto = $p["modalidad"] === "Para llevar" ? "tel. " . $p["telefono_contacto"] : "mesa " . $p["mesa"];
     $clase = $p["estado"] === "Listo" ? "eq04-insignia-disponible" : "eq04-insignia-alerta";
 ?>
-          <tr>
-            <td><?php if ($p["prioridad"] === "urgente"): ?><strong class="eq04-insignia-alerta">URGENTE</strong><?php else: ?>Normal<?php endif; ?></td>
+          <tr<?php echo $p["prioridad"] === "urgente" ? ' class="eq04-fila-urgente"' : ''; ?>>
+            <td><?php if ($p["prioridad"] === "urgente"): ?><strong class="eq04-insignia-urgente">URGENTE</strong><?php else: ?>Normal<?php endif; ?></td>
             <td><?php echo sanear($p["codigo"]); ?></td>
+<?php /* El nombre se escapa con sanear(): "<u>Café</u> Express S.A." se ve como texto plano */ ?>
+            <td><?php echo sanear($p["cliente"]); ?></td>
             <td><?php echo sanear($p["cedula"]); ?></td>
             <td><?php echo sanear((string) $p["detalle"]); ?></td>
             <td><?php echo sanear($p["modalidad"] . " (" . $contacto . ")"); ?></td>

@@ -191,6 +191,144 @@ body {
   font-size: 0.85rem;
 }
 
+.eq04-insignia-agotado {
+  background-color: #6C757D;
+  color: white;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+/* Hito #3: prioridad de la cola de cocina (cambio de requerimiento) */
+.eq04-insignia-urgente {
+  background-color: #B00020;
+  color: white;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+}
+
+.eq04-fila-urgente td:first-child {
+  border-left: 4px solid #B00020;
+}
+
+/* Hito #3: mensajes de éxito y de error que vienen de los procesar_*.php */
+.eq04-mensaje-exito {
+  background-color: #E6F4F1;
+  border-left: 4px solid #2A9D8F;
+  color: #1B5E56;
+  padding: 0.7rem 1rem;
+  border-radius: 4px;
+  margin: 0.8rem 0;
+}
+
+.eq04-errores {
+  background-color: #FDECEA;
+  border-left: 4px solid #B00020;
+  color: #7A1020;
+  padding: 0.7rem 1rem 0.7rem 2rem;
+  border-radius: 4px;
+  margin: 0.8rem 0;
+}
+
+/* Hito #3: acciones dentro de las tablas (Ver / Editar / Eliminar) */
+.eq04-acciones {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* En una celda de tabla no se usa flex (rompería los bordes de la tabla) */
+td.eq04-acciones {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+td.eq04-acciones > * {
+  margin-right: 0.4rem;
+}
+
+.eq04-form-en-linea {
+  display: inline;
+}
+
+.eq04-boton-peligro {
+  background-color: transparent;
+  color: #B00020;
+  border: 1px solid #B00020;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.eq04-boton-peligro:hover,
+.eq04-boton-peligro:focus {
+  background-color: #B00020;
+  color: var(--eq04-color-blanco);
+}
+
+/* El botón "Cerrar Sesión" del menú se ve igual que los enlaces */
+button.eq04-nav-enlace {
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* Hito #3: barra de filtros y paginación (LIMIT / OFFSET en MySQL) */
+.eq04-filtros {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 1rem 0;
+}
+
+.eq04-filtros .eq04-grupo-campo {
+  flex: 1 1 180px;
+}
+
+.eq04-paginacion {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.eq04-paginacion a,
+.eq04-paginacion strong {
+  display: inline-block;
+  min-width: 2.2rem;
+  text-align: center;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #CCC;
+  border-radius: 4px;
+  text-decoration: none;
+  color: var(--eq04-color-primario);
+}
+
+.eq04-paginacion strong {
+  background-color: var(--eq04-color-primario);
+  border-color: var(--eq04-color-primario);
+  color: var(--eq04-color-blanco);
+}
+
+.eq04-paginacion a:hover,
+.eq04-paginacion a:focus {
+  background-color: var(--eq04-color-fondo);
+}
+
+.eq04-texto-ayuda {
+  color: #555;
+  font-size: 0.9rem;
+}
+
 /* Pie de página */
 
 .eq04-footer {

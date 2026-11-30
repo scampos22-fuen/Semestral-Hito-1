@@ -10,30 +10,87 @@ require_once __DIR__ . '/Pedido.php';
  */
 class PedidoBD
 {
-    // LISTAR (JOIN #2): reporte que usa la tabla intermedia pedido_detalle
-    // para mostrar el cliente, los productos de cada pedido y su total.
-    // $idUsuario: null = todos los pedidos (cocina/admin); un id = solo los
-    // pedidos de ese cliente (rol usuario).
-    public static function listar(?int $idUsuario = null): array
+    // ---------------------------------------------------------------
+    // LISTAR (JOIN #2) + BUSCADOR + FILTROS + PAGINACIÓN EN SQL
+    // (el buscador y el filtro del Hito #2 migrados a MySQL). El detalle
+    // sale de la tabla intermedia pedido_detalle (productos y total).
+    // $filtros: ['texto' => '', 'modalidad' => '', 'estado' => '']
+    //   (vacío = no filtrar por ese campo; se combinan con AND).
+    // $idUsuario: null = todos (cocina/admin); un id = solo sus pedidos.
+    // Cada parámetro tiene un nombre distinto porque con
+    // EMULATE_PREPARES = false PDO no permite repetir un mismo :nombre.
+    // ---------------------------------------------------------------
+    private const WHERE_BUSQUEDA = "
+                 WHERE (:todos = 1 OR p.id_usuario = :usuario)
+                   AND (:texto = ''
+                        OR p.codigo LIKE :like_codigo
+                        OR u.nombre LIKE :like_cliente
+                        OR EXISTS (SELECT 1
+                                     FROM pedido_detalle d2
+                                     JOIN productos pr2 ON pr2.id_producto = d2.id_producto
+                                    WHERE d2.id_pedido = p.id_pedido
+                                      AND pr2.nombre LIKE :like_producto))
+                   AND (:modalidad = '' OR p.modalidad = :modalidad_eq)
+                   AND (:estado = ''    OR p.estado    = :estado_eq)";
+
+    private static function parametrosBusqueda(array $filtros, ?int $idUsuario): array
+    {
+        $texto = (string) ($filtros['texto'] ?? '');
+        // % y _ son comodines de LIKE: se escapan para buscarlos como texto
+        $like = '%' . addcslashes($texto, '%_\\') . '%';
+        $modalidad = (string) ($filtros['modalidad'] ?? '');
+        $estado = (string) ($filtros['estado'] ?? '');
+        return [
+            ':todos'         => $idUsuario === null ? 1 : 0,
+            ':usuario'       => $idUsuario ?? 0,
+            ':texto'         => $texto,
+            ':like_codigo'   => $like,
+            ':like_cliente'  => $like,
+            ':like_producto' => $like,
+            ':modalidad'     => $modalidad,
+            ':modalidad_eq'  => $modalidad,
+            ':estado'        => $estado,
+            ':estado_eq'     => $estado,
+        ];
+    }
+
+    // Total de pedidos que cumplen los filtros (para calcular las páginas)
+    public static function contar(array $filtros = [], ?int $idUsuario = null): int
+    {
+        $stmt = Conexion::obtener()->prepare(
+            'SELECT COUNT(*) FROM pedidos p
+               JOIN usuarios u ON u.id_usuario = p.id_usuario' . self::WHERE_BUSQUEDA
+        );
+        $stmt->execute(self::parametrosBusqueda($filtros, $idUsuario));
+        return (int) $stmt->fetchColumn();
+    }
+
+    // Una página de resultados. LIMIT y OFFSET viajan como parámetros
+    // preparados de tipo ENTERO (PDO::PARAM_INT), nunca concatenados.
+    public static function buscar(array $filtros, ?int $idUsuario, int $limite, int $offset): array
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.fecha, p.modalidad,
                        p.telefono_contacto, p.mesa, p.hora_retiro, p.estado, p.prioridad,
                        u.nombre AS cliente,
-                       GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
-                                    ORDER BY pr.nombre SEPARATOR ', ') AS detalle,
-                       COALESCE(SUM(d.cantidad * d.precio_unitario), 0) AS total
+                       (SELECT GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
+                                            ORDER BY pr.nombre SEPARATOR ', ')
+                          FROM pedido_detalle d
+                          JOIN productos pr ON pr.id_producto = d.id_producto
+                         WHERE d.id_pedido = p.id_pedido) AS detalle,
+                       (SELECT COALESCE(SUM(d.cantidad * d.precio_unitario), 0)
+                          FROM pedido_detalle d
+                         WHERE d.id_pedido = p.id_pedido) AS total
                   FROM pedidos p
-                  JOIN usuarios u             ON u.id_usuario  = p.id_usuario
-                  LEFT JOIN pedido_detalle d  ON d.id_pedido   = p.id_pedido
-                  LEFT JOIN productos pr      ON pr.id_producto = d.id_producto
-                 WHERE (:todos = 1 OR p.id_usuario = :usuario)
-                 GROUP BY p.id_pedido
-                 ORDER BY p.fecha DESC, p.codigo DESC";
+                  JOIN usuarios u ON u.id_usuario = p.id_usuario" . self::WHERE_BUSQUEDA . "
+                 ORDER BY p.fecha DESC, p.codigo DESC
+                 LIMIT :limite OFFSET :offset";
         $stmt = Conexion::obtener()->prepare($sql);
-        $stmt->execute([
-            ':todos'   => $idUsuario === null ? 1 : 0,
-            ':usuario' => $idUsuario ?? 0,
-        ]);
+        foreach (self::parametrosBusqueda($filtros, $idUsuario) as $nombre => $valor) {
+            $stmt->bindValue($nombre, $valor, is_int($valor) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limite', max(1, $limite), PDO::PARAM_INT);
+        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
         return $stmt->fetchAll();
     }
 
@@ -45,6 +102,7 @@ class PedidoBD
     {
         $sql = "SELECT p.id_pedido, p.codigo, p.modalidad, p.telefono_contacto, p.mesa,
                        p.hora_retiro, p.estado, p.prioridad, p.alergias, u.cedula,
+                       u.nombre AS cliente,
                        GROUP_CONCAT(CONCAT(pr.nombre, ' ×', d.cantidad)
                                     ORDER BY pr.nombre SEPARATOR ', ') AS detalle
                   FROM pedidos p

@@ -1,5 +1,7 @@
 <?php
 defined('ACCESO') or die('Acceso denegado');
+// Sin Warning/Notice/errores SQL en pantalla (detalle en error_log)
+require_once __DIR__ . "/errores.php";
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

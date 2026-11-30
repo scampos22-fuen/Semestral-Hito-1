@@ -1,5 +1,11 @@
 <?php
 define('ACCESO' , true);
+require_once __DIR__ . '/clases/ProductoBD.php';
+
+// Menú en vivo: productos activos leídos de MySQL (antes eran filas fijas
+// escritas en el HTML del Hito #1). Página pública: solo lectura.
+$productos = ProductoBD::listar('categoria', 'asc');
+
 $titulo = "CafeTrack - Menú en Vivo e Inicio";
 $descripcion = "CafeTrack - Menú en tiempo real y gestión de pedidos de la cafetería universitaria.";
 require_once __DIR__ . "/includes/encabezado.php";
@@ -23,27 +29,34 @@ require_once __DIR__ . "/includes/encabezado.php";
               <th scope="col">Categoría</th>
               <th scope="col">Precio ($)</th>
               <th scope="col">Disponibles</th>
-              <th scope="col">Alergenos (Req. Semana 5)</th>
+              <th scope="col">Alérgenos (Req. Semana 5)</th>
               <th scope="col">Estado</th>
             </tr>
           </thead>
           <tbody>
+<?php if (!$productos): ?>
+            <tr><td colspan="6">Todavía no hay platos registrados.</td></tr>
+<?php endif; ?>
+<?php foreach ($productos as $p): ?>
+<?php
+    $stock = (int) $p["stock"];
+    if ($stock === 0) {
+        [$clase, $estado] = ["eq04-insignia-agotado", "Agotado"];
+    } elseif ($stock <= 5) {
+        [$clase, $estado] = ["eq04-insignia-alerta", "Últimas Unidades"];
+    } else {
+        [$clase, $estado] = ["eq04-insignia-disponible", "Disponible"];
+    }
+?>
             <tr>
-              <td>Arroz con Pollo y Ensalada Rusa</td>
-              <td>Ejecutivo</td>
-              <td>2.75</td>
-              <td>14 raciones</td>
-              <td>Contiene mayonesa (huevo)</td>
-              <td><span class="eq04-insignia-disponible">Disponible</span></td>
+              <td><?php echo sanear($p["nombre"]); ?></td>
+              <td><?php echo sanear($p["categoria"]); ?></td>
+              <td><?php echo number_format((float) $p["precio"], 2); ?></td>
+              <td><?php echo $stock; ?> <?php echo $stock === 1 ? "ración" : "raciones"; ?></td>
+              <td><?php echo sanear((string) $p["info_alergenos"]); ?></td>
+              <td><span class="<?php echo $clase; ?>"><?php echo $estado; ?></span></td>
             </tr>
-            <tr>
-              <td>Sancocho con Arroz Blanco</td>
-              <td>Sopa del Día</td>
-              <td>2.25</td>
-              <td>3 raciones</td>
-              <td>Libre de gluten</td>
-              <td><span class="eq04-insignia-alerta">Últimas Unidades</span></td>
-            </tr>
+<?php endforeach; ?>
           </tbody>
         </table>
       </article>
