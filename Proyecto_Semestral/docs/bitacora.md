@@ -277,3 +277,67 @@ Proyecto_Semestral/
 * Pasar la paginación de `paginar()` a `LIMIT`/`OFFSET` y adaptar `buscar.php` y `filtrar.php` a la BD (todavía usan `datos_demo.php`).
 * Plan de pruebas de seguridad (12 casos con capturas) usando `docs/auditoria_seguridad.md` como base, respaldo con `mysqldump` e informe final.
 * Agregar a la instalación el paso `procedimientos.sql` (va después de `seed.sql`).
+
+## Sesión 4 — 29/11/2026 · UX/UI, pruebas de seguridad, respaldo e informe final
+
+* **Participantes:** Omar Mojica (responsable de la Prioridad 4).
+* **Rama:** `omar/Calidad` (actualizada con `main` después del merge del PR de Sergio).
+
+**Qué se hizo:**
+
+1. **Integración visual:**
+   * `index.php` muestra el menú en vivo desde MySQL, con el estado Disponible, Últimas unidades o Agotado según el stock.
+   * La cola de cocina muestra el nombre del cliente y resalta los urgentes.
+   * Nuevos estilos para mensajes, botón de eliminar y paginación, con la misma paleta y tipografía del Hito #1 (prefijo `eq04-`).
+2. **Buscador, filtros y paginación contra MySQL:**
+   * `PedidoBD::contar()` y `PedidoBD::buscar()` usan un `WHERE` parametrizado (texto, modalidad, estado) y `LIMIT`/`OFFSET` enlazados como `PDO::PARAM_INT`.
+   * `buscar.php` y `filtrar.php` dejaron `datos_demo.php` (que se eliminó) y ahora exigen sesión.
+   * La tabla de pedidos se comparte en `includes/tabla_pedidos.php`.
+3. **Eliminaciones y errores:**
+   * `exigir_post()` responde 405 si un borrado llega por GET.
+   * Al intentar borrar un producto con pedidos aparece un mensaje con el número de pedidos y la sugerencia de dejar su stock en 0.
+   * `includes/errores.php` apaga `display_errors` y muestra una página genérica ante excepciones.
+   * Si MySQL está caído, el sistema muestra una página 503 con el diseño del sitio.
+4. **Respaldo:** `docs/respaldo.md` documenta los comandos exactos de `mysqldump` y `mysql`, con la evidencia de una restauración real (`DROP DATABASE` → restaurar → verificar).
+5. **Pruebas de seguridad:** `docs/pruebas_seguridad.pdf` con 16 casos (se pedían 12) y sus capturas.
+6. **Informe final:** `docs/informe_final.pdf` (7 páginas), con mapa OWASP archivo:línea, matriz de permisos y reflexiones. También se actualizó el `README.md` con el manual de instalación y la declaración de uso de IA.
+
+**Decisiones tomadas:**
+
+* Buscar y filtrar pedidos ahora requiere sesión: con datos reales, un visitante no debe ver pedidos ajenos. Los enlaces se movieron a la parte del menú para usuarios con sesión.
+* Página fuera de rango (`?pagina=999`) se ajusta a la última; `?pagina=abc` o negativa se trata como la 1.
+* Los `%` y `_` que escribe el usuario en el buscador se escapan para que `LIKE` los busque como texto.
+* Las fuentes HTML de los PDF quedan en `docs/fuentes/` para que cualquiera pueda corregirlos y regenerarlos.
+
+**Problemas encontrados:**
+
+* `display:flex` en la celda de acciones rompía los bordes de la tabla; se detectó en las capturas y se corrigió con `display: table-cell`.
+* Un comentario HTML de `panel.php` repetía `<u>Café</u>` sin escapar en el código fuente de cada fila. No se veía en pantalla, pero confundía la revisión; se cambió por un comentario PHP.
+* MariaDB 10.11.16 agrega a los respaldos una línea `/*M!999999\- enable the sandbox mode */` que el cliente de MySQL 8 no entiende; quedó documentado en `respaldo.md`.
+
+**Pruebas:**
+
+* Recorrido de las 24 URL con visitante, cliente, cocina y admin: códigos HTTP correctos y el `error_log` vacío.
+* Los 16 casos de seguridad fueron aprobados.
+* Respaldo y restauración con conteos idénticos.
+* Se repitió la prueba obligatoria: el urgente de las 13:30 (PED-3103) aparece antes que el normal de las 11:45 (PED-3102).
+
+## Cierre del Hito #3
+
+| Requisito | Estado | Evidencia |
+| :--- | :-: | :--- |
+| BD en 3FN con N:M, `CHECK` y FK | Completo | `sql/schema.sql`, `docs/diagrama_er.png`, `docs/diccionario_datos.md` |
+| Usuario de mínimo privilegio y credenciales fuera de Git | Completo | `sql/usuario.sql`, `.gitignore`, `config/config.example.php` |
+| Conexión PDO segura y CRUD de dos entidades con JOIN | Completo | `clases/Conexion.php`, `clases/PedidoBD.php`, `clases/ProductoBD.php` |
+| Sentencias preparadas, XSS, roles en servidor, CSRF | Completo | `docs/auditoria_seguridad.md`, `docs/pruebas_seguridad.pdf` |
+| Auditoría y procedimientos almacenados con transacción | Completo | `clases/Auditoria.php`, `sql/procedimientos.sql` |
+| Cambio de requerimiento (prioridad urgente) | Completo | `sql/cambio_requerimiento.sql`, `panel.php` |
+| Paginación `LIMIT`/`OFFSET`, borrado por POST, errores amigables | Completo | `includes/funciones.php`, `includes/seguridad.php`, `includes/errores.php` |
+| Respaldo y restauración | Completo | `docs/respaldo.md` |
+| Informe final y README | Completo | `docs/informe_final.pdf`, `README.md` |
+
+**Pendiente antes de la entrega:**
+
+* Que una persona ajena al equipo siga el manual de instalación y complete la tabla 7.2 del informe (`docs/fuentes/informe_final.html`), luego regenerar el PDF.
+* Que cada integrante revise y ajuste su reflexión en la sección 9 del informe.
+* Revisión y merge del PR de `omar/Calidad` a `main`.
