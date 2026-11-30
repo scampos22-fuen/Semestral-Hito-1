@@ -46,7 +46,7 @@ require_once __DIR__ . "/includes/encabezado.php";
           <tr<?php echo $p["prioridad"] === "urgente" ? ' class="eq04-fila-urgente"' : ''; ?>>
             <td><?php if ($p["prioridad"] === "urgente"): ?><strong class="eq04-insignia-urgente">URGENTE</strong><?php else: ?>Normal<?php endif; ?></td>
             <td><?php echo sanear($p["codigo"]); ?></td>
-            <!-- El nombre se escapa: "<u>Café</u> Express S.A." se ve como texto plano -->
+<?php /* El nombre se escapa con sanear(): "<u>Café</u> Express S.A." se ve como texto plano */ ?>
             <td><?php echo sanear($p["cliente"]); ?></td>
             <td><?php echo sanear($p["cedula"]); ?></td>
             <td><?php echo sanear((string) $p["detalle"]); ?></td>

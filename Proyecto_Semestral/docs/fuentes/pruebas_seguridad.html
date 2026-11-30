@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CafeTrack — Plan de pruebas de seguridad (Hito #3)</title>
+<!--
+  Fuente de docs/pruebas_seguridad.pdf. Para regenerar el PDF (desde Proyecto_Semestral):
+  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --no-pdf-header-footer
+     --print-to-pdf="docs\pruebas_seguridad.pdf" "docs\fuentes\pruebas_seguridad.html"
+-->
+<style>
+  @page { size: Letter; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #212529; font-size: 10.5pt; line-height: 1.4; margin: 0; }
+  h1 { font-family: Georgia, serif; color: #1D3557; font-size: 21pt; margin: 0 0 4px; }
+  h2 { font-family: Georgia, serif; color: #1D3557; font-size: 14pt; border-bottom: 2px solid #7B3F00; padding-bottom: 3px; margin: 18px 0 8px; }
+  h3 { color: #1D3557; font-size: 11.5pt; margin: 0 0 6px; }
+  .sub { color: #555; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+  th, td { border: 1px solid #CCC; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #1D3557; color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #F6F7F9; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #F1F1F1; padding: 0 3px; border-radius: 3px; word-break: break-all; }
+  .ok { color: #1B7A4A; font-weight: 700; }
+  .caso { page-break-inside: avoid; border: 1px solid #DDD; border-left: 5px solid #1D3557; border-radius: 4px; padding: 8px 10px; margin: 0 0 12px; }
+  .caso table { font-size: 9.5pt; margin: 4px 0 6px; }
+  .caso td:first-child { width: 22%; font-weight: 600; background: #F1F4F8; }
+  .caso img { display: block; max-width: 100%; max-height: 300px; margin: 4px auto 0; border: 1px solid #BBB; }
+  .pie { font-size: 8.5pt; color: #666; text-align: center; margin-top: 2px; }
+  .resumen td:nth-child(1) { white-space: nowrap; }
+  .nota { background: #FFF8E6; border-left: 4px solid #D99A00; padding: 6px 10px; margin: 8px 0; }
+</style>
+</head>
+<body>
+
+<h1>Plan de pruebas de seguridad</h1>
+<p class="sub"><strong>CafeTrack — Hito #3: Sistema conectado a MySQL de forma segura</strong><br>
+Responsable: Omar Mojica (<code>omar/Calidad</code>) · Equipo: Eric Alveo, Francisco Quiñones, Sergio Ceballos, Omar Mojica · Ejecución: 29/11/2026</p>
+
+<h2>1. Entorno y método</h2>
+<ul>
+  <li><strong>Servidor:</strong> PHP 8 (XAMPP) + MariaDB 10.11. La base se instaló desde cero con <code>schema.sql</code>, <code>seed.sql</code>, <code>procedimientos.sql</code> y <code>usuario.sql</code>. La aplicación se conecta con el usuario de mínimo privilegio <code>cafetrack_app</code>.</li>
+  <li><strong>Herramientas:</strong> navegador y <code>curl</code> con sesiones (cookies) para enviar entradas que el formulario HTML no permite: arreglos en lugar de texto, valores fuera de rango, peticiones GET a scripts de borrado y tokens CSRF falsos.</li>
+  <li><strong>Usuarios de prueba:</strong> <code>admin@cafetrack.test</code> (admin), <code>cocina@cafetrack.test</code> (cocina) y los clientes del seed (rol usuario), entre ellos <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code>.</li>
+  <li><strong>Evidencia:</strong> cada captura muestra la página que devolvió el servidor en esa prueba. Los resultados de base de datos se verificaron con consultas directas.</li>
+</ul>
+
+<h2>2. Resumen de resultados</h2>
+<table class="resumen">
+  <tr><th>ID</th><th>Categoría</th><th>Caso</th><th>Resultado</th></tr>
+  <tr><td>CP01</td><td>Inyección SQL</td><td>Login con <code>' OR '1'='1' -- </code></td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP02</td><td>Inyección SQL</td><td>Login con correo válido + comentario SQL</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP03</td><td>Inyección SQL</td><td>Buscador con <code>' OR '1'='1</code></td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP04</td><td>Inyección SQL</td><td>ORDER BY e id manipulados en la URL</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP05</td><td>XSS almacenado</td><td><code>&lt;script&gt;alert(1)&lt;/script&gt;</code> guardado en un pedido</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP06</td><td>XSS almacenado</td><td><code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> en la cola de cocina (+ orden urgente)</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP07</td><td>XSS reflejado</td><td>Script en el parámetro <code>texto</code> del buscador</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP08</td><td>Control de acceso</td><td>Acceso sin sesión a páginas protegidas</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP09</td><td>Control de acceso</td><td>Acceso con rol insuficiente (cliente y cocina)</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP10</td><td>Eliminación segura</td><td>Eliminar con un enlace <code>GET</code></td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP11</td><td>CSRF</td><td>POST de eliminación con token falso</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP12</td><td>Contraseñas</td><td>Contraseña corta, contraseña incorrecta y correo inexistente</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP13</td><td>Escalada de privilegios</td><td>Registro enviando <code>rol=admin</code> manipulado</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP14</td><td>Datos malformados</td><td>Fuera de rango, lista blanca, arreglos y página inválida</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP15</td><td>Disponibilidad</td><td>Caída del servidor MySQL</td><td class="ok">Aprobado</td></tr>
+  <tr><td>CP16</td><td>Mínimo privilegio</td><td><code>cafetrack_app</code> intenta <code>DROP</code> y <code>GRANT</code></td><td class="ok">Aprobado</td></tr>
+</table>
+<p><strong>Total:</strong> 16 casos ejecutados (se pedían 12), <span class="ok">16 aprobados</span>, 0 fallidos. Durante toda la sesión de pruebas el <code>error_log</code> de PHP no registró ningún <em>Warning</em> ni <em>Notice</em>. Solo aparecieron las 3 entradas esperadas de “error de conexión” del caso CP15.</p>
+
+<h2>3. Detalle de los casos</h2>
+
+<div class="caso">
+<h3>CP01 · Inyección SQL en el login</h3>
+<table>
+  <tr><td>Entrada</td><td>POST a <code>procesar_login.php</code> con correo <code>' OR '1'='1' -- </code> y clave <code>' OR '1'='1</code> (token CSRF válido).</td></tr>
+  <tr><td>Resultado esperado</td><td>No inicia sesión. Mensaje genérico, sin errores SQL.</td></tr>
+  <tr><td>Resultado obtenido</td><td>Redirige a <code>login.php</code> con “Correo o contraseña incorrectos.”. Después, <code>panel.php</code> responde <code>302 → login.php</code>, es decir, no hay sesión. El correo se busca con <code>WHERE correo = :correo</code> (sentencia preparada) y además lo rechaza <code>Validador::correo()</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp01.png" alt="CP01">
+</div>
+
+<div class="caso">
+<h3>CP02 · Inyección SQL con correo de formato válido</h3>
+<table>
+  <tr><td>Entrada</td><td>Correo <code>admin@cafetrack.test' -- </code>, clave <code>x' OR '1'='1</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>No inicia sesión como administrador.</td></tr>
+  <tr><td>Resultado obtenido</td><td>“Correo o contraseña incorrectos.”. La contraseña nunca llega al SQL: se compara con <code>password_verify()</code> contra el hash bcrypt.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp02.png" alt="CP02">
+</div>
+
+<div class="caso">
+<h3>CP03 · Inyección SQL en el buscador</h3>
+<table>
+  <tr><td>Entrada</td><td>Cliente Diego Quintero, que solo tiene el pedido PED-3101: <code>buscar.php?texto=' OR '1'='1</code></td></tr>
+  <tr><td>Resultado esperado</td><td>El texto se busca literalmente. No se muestran pedidos de otros clientes.</td></tr>
+  <tr><td>Resultado obtenido</td><td>“(0 encontrados)”. Sin filtro, el mismo cliente solo ve PED-3101. El texto viaja como parámetro <code>LIKE :like_codigo</code>, con <code>%</code> y <code>_</code> escapados. <code>LIMIT</code> y <code>OFFSET</code> se enlazan como <code>PDO::PARAM_INT</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp03.png" alt="CP03">
+</div>
+
+<div class="caso">
+<h3>CP04 · Inyección en ORDER BY y en el id de la URL</h3>
+<table>
+  <tr><td>Entrada</td><td>Admin: <code>productos-listado.php?orden=precio; DROP TABLE productos; --&amp;dir=desc</code> y <code>principal-detalle.php?id=1 OR 1=1</code></td></tr>
+  <tr><td>Resultado esperado</td><td>El orden inválido se ignora (lista blanca) y el id no numérico se rechaza.</td></tr>
+  <tr><td>Resultado obtenido</td><td>El listado se muestra con el orden por defecto: “Productos activos (8)”. La tabla <code>productos</code> sigue con 8 filas. El detalle responde <code>302</code> al listado porque <code>FILTER_VALIDATE_INT</code> rechaza el valor.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp04.png" alt="CP04">
+</div>
+
+<div class="caso">
+<h3>CP05 · XSS almacenado con &lt;script&gt;</h3>
+<table>
+  <tr><td>Entrada</td><td>El cliente <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> crea un pedido con alergias <code>&lt;script&gt;alert(1)&lt;/script&gt;</code>. El personal de cocina abre su detalle.</td></tr>
+  <tr><td>Resultado esperado</td><td>Se guarda tal cual en la BD y se muestra como texto, sin ejecutarse.</td></tr>
+  <tr><td>Resultado obtenido</td><td>En la BD: <code>PED-3106 | &lt;script&gt;alert(1)&lt;/script&gt;</code>. En el HTML: <code>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;</code>, generado por <code>sanear()</code> = <code>htmlspecialchars(..., ENT_QUOTES, 'UTF-8')</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp05.png" alt="CP05">
+</div>
+
+<div class="caso">
+<h3>CP06 · &lt;u&gt;Café&lt;/u&gt; Express S.A. en la cola de cocina y orden por prioridad</h3>
+<table>
+  <tr><td>Entrada</td><td>Cocina abre <code>panel.php</code> con PED-3106 pendiente (cliente <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code>).</td></tr>
+  <tr><td>Resultado esperado</td><td>El nombre aparece con las etiquetas visibles como texto, sin subrayado. El urgente de las 13:30 (PED-3103) aparece antes que el normal de las 11:45 (PED-3102).</td></tr>
+  <tr><td>Resultado obtenido</td><td>Orden de la cola: <strong>URGENTE PED-3103 (13:30)</strong> → PED-3106 (11:00) → PED-3102 (11:45) → PED-3101 (12:15). El nombre se muestra como <code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> en texto plano.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp06.png" alt="CP06">
+</div>
+
+<div class="caso">
+<h3>CP07 · XSS reflejado en el buscador</h3>
+<table>
+  <tr><td>Entrada</td><td><code>buscar.php?texto=&lt;script&gt;alert(1)&lt;/script&gt;</code></td></tr>
+  <tr><td>Resultado esperado</td><td>El texto buscado se repite en la página escapado, tanto en el <code>value</code> del campo como en “Resultados para”.</td></tr>
+  <tr><td>Resultado obtenido</td><td><code>value="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;"</code> y <code>&lt;strong&gt;&amp;lt;script&amp;gt;…&lt;/strong&gt;</code>. No se ejecuta nada.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp07.png" alt="CP07">
+</div>
+
+<div class="caso">
+<h3>CP08 · Acceso sin sesión</h3>
+<table>
+  <tr><td>Entrada</td><td>Visitante sin sesión abre <code>panel.php</code> escribiendo la URL. Se repitió con las 20 páginas protegidas.</td></tr>
+  <tr><td>Resultado esperado</td><td>Redirección al login con un aviso. No se muestra ningún dato.</td></tr>
+  <tr><td>Resultado obtenido</td><td><code>302 → login.php</code> con “Debes iniciar sesión para acceder a esa página.”. Las 20 páginas protegidas respondieron <code>302</code>. Lo controla <code>requerir_rol()</code> en <code>includes/seguridad.php</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp08.png" alt="CP08">
+</div>
+
+<div class="caso">
+<h3>CP09 · Acceso con rol insuficiente</h3>
+<table>
+  <tr><td>Entrada</td><td>El cliente abre <code>reporte.php</code>, <code>auditoria.php</code>, <code>panel.php</code>, <code>productos-listado.php</code>, <code>secundaria-formulario.php</code>, <code>principal-formulario.php?id=1</code> y el detalle de un pedido ajeno. Cocina abre <code>reporte.php</code>, <code>auditoria.php</code> y <code>secundaria-formulario.php</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>403 Acceso denegado con mensaje genérico. El pedido ajeno se trata como inexistente.</td></tr>
+  <tr><td>Resultado obtenido</td><td>Las 9 URL respondieron <code>403</code>. El detalle del pedido id=2, que pertenece a otra clienta, responde <code>302</code> al listado con “El pedido solicitado no existe.”.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp09.png" alt="CP09">
+</div>
+
+<div class="caso">
+<h3>CP10 · Eliminación por GET</h3>
+<table>
+  <tr><td>Entrada</td><td>Admin con sesión abre <code>procesar-eliminar-pedido.php?id_pedido=1</code>, como lo haría un enlace o un <code>&lt;img src&gt;</code> malicioso.</td></tr>
+  <tr><td>Resultado esperado</td><td>No se borra nada. Respuesta amigable.</td></tr>
+  <tr><td>Resultado obtenido</td><td><code>405 Method Not Allowed</code> con la página “Acción no permitida … No se borró ningún dato.”. PED-3101 sigue en la BD. Lo controla <code>exigir_post()</code>. Los botones Eliminar son formularios POST con <code>confirm()</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp10.png" alt="CP10">
+</div>
+
+<div class="caso">
+<h3>CP11 · Falsificación de petición (CSRF)</h3>
+<table>
+  <tr><td>Entrada</td><td>Admin con sesión recibe un POST a <code>procesar-eliminar-pedido.php</code> con <code>csrf=token-falso</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>Se rechaza la petición.</td></tr>
+  <tr><td>Resultado obtenido</td><td>“Solicitud no válida. Recarga la página e intenta de nuevo.”. PED-3101 sigue en la BD. El token se compara con <code>hash_equals()</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp11.png" alt="CP11">
+</div>
+
+<div class="caso">
+<h3>CP12 · Contraseñas inválidas</h3>
+<table>
+  <tr><td>Entrada</td><td>(a) Registro con clave <code>123</code>. (b) Login de <code>admin@cafetrack.test</code> con clave equivocada. (c) Login con un correo que no existe.</td></tr>
+  <tr><td>Resultado esperado</td><td>(a) Se rechaza por longitud. (b) y (c) Muestran el <strong>mismo</strong> mensaje genérico, para no revelar qué correos existen.</td></tr>
+  <tr><td>Resultado obtenido</td><td>(a) “Contraseña debe tener entre 8 y 50 caracteres.”. (b) y (c) “Correo o contraseña incorrectos.”. En la BD las claves se guardan como hash bcrypt <code>$2y$12$…</code> de 60 caracteres, nunca en texto plano.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp12.png" alt="CP12">
+</div>
+
+<div class="caso">
+<h3>CP13 · Escalada de privilegios en el registro</h3>
+<table>
+  <tr><td>Entrada</td><td>POST a <code>procesar_registro.php</code> agregando a mano <code>rol=admin&amp;rol_registro=3&amp;id_rol=3</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>La cuenta se crea siempre con rol <code>usuario</code>.</td></tr>
+  <tr><td>Resultado obtenido</td><td>Registro exitoso (redirige a <code>login.php</code>). En la BD, <code>intruso@cafetrack.test</code> tiene rol <strong>usuario</strong>: el servidor ignora cualquier rol que llegue en el formulario.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+</div>
+
+<div class="caso">
+<h3>CP14 · Datos malformados</h3>
+<table>
+  <tr><td>Entrada</td><td>(a) Pedido con <code>producto_id=999</code>, <code>cantidad=99</code>, <code>modalidad_consumo=delivery</code>, <code>telefono=abc</code>, <code>mesa=-3</code>, <code>hora_retiro=23:00</code> y alergias de 250 caracteres. (b) <code>producto_id[]=1&amp;cantidad[]=2</code> (arreglos en lugar de texto). (c) <code>principal-listado.php?pagina=abc</code> y <code>?pagina=-5</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>Mensajes claros por campo. Ningún <em>Warning</em>, <em>Fatal error</em> ni error SQL. La página inválida se trata como página 1.</td></tr>
+  <tr><td>Resultado obtenido</td><td>(a) 5 mensajes: plato no válido, cantidad 1–5, modalidad no válida, hora 07:00–16:00 y alergias de hasta 200 caracteres. (b) “Selecciona un valor válido en Plato.” y “Cantidad debe ser un número entre 1 y 5.”, sin errores de PHP. (c) <code>200</code>: se muestra la página 1. <code>?pagina=999</code> se ajusta a la última página.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp14.png" alt="CP14">
+</div>
+
+<div class="caso">
+<h3>CP15 · Caída del servidor MySQL</h3>
+<table>
+  <tr><td>Entrada</td><td>Con el servidor MySQL inaccesible (la conexión es rechazada), se abren <code>index.php</code> y <code>panel.php</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>Página amigable sin datos técnicos: ni host, ni usuario, ni SQLSTATE. El detalle queda en el log.</td></tr>
+  <tr><td>Resultado obtenido</td><td><code>503</code> “Servicio no disponible — No fue posible conectar con el sistema. Intente de nuevo más tarde.”, con el diseño del sitio. El HTML no contiene <code>SQLSTATE</code>, ni el puerto, ni <code>cafetrack_app</code>. En <code>error_log</code> quedaron 3 entradas “CafeTrack - error de conexión: SQLSTATE[HY000] [2002]…”.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp15.png" alt="CP15">
+</div>
+
+<div class="caso">
+<h3>CP16 · Mínimo privilegio del usuario de la aplicación</h3>
+<table>
+  <tr><td>Entrada</td><td>Con las credenciales de <code>cafetrack_app</code> (las que usa PHP) se ejecuta <code>DROP TABLE auditoria;</code> y <code>GRANT ALL ...</code>.</td></tr>
+  <tr><td>Resultado esperado</td><td>Ambos se rechazan. Aunque hubiera una inyección, el atacante no podría borrar tablas.</td></tr>
+  <tr><td>Resultado obtenido</td><td><code>ERROR 1142 DROP command denied</code> y <code>ERROR 1044 Access denied</code>. <code>SHOW GRANTS</code>: solo <code>SELECT, INSERT, UPDATE, DELETE, EXECUTE</code>.</td></tr>
+  <tr><td>Estado</td><td class="ok">Aprobado</td></tr>
+</table>
+<img src="../evidencias/pruebas/cp16.png" alt="CP16" style="max-height:150px">
+</div>
+
+<h2>4. Conclusión</h2>
+<p>Los 16 casos fueron aprobados. Las defensas trabajan en capas:</p>
+<ul>
+  <li>Sentencias preparadas en todas las consultas.</li>
+  <li>Listas blancas para <code>ORDER BY</code>, estados y modalidades.</li>
+  <li>Escape de salida con <code>htmlspecialchars</code>.</li>
+  <li>Control de acceso por rol verificado en el servidor en cada petición.</li>
+  <li>Token CSRF y borrado solo por <code>POST</code>.</li>
+  <li>Contraseñas con <code>password_hash</code>.</li>
+  <li>Errores genéricos para el usuario, con el detalle técnico en <code>error_log</code>.</li>
+  <li>Usuario de base de datos con mínimo privilegio.</li>
+</ul>
+<div class="nota"><strong>Limitaciones observadas, sin vulnerabilidad explotable:</strong>
+  <ul>
+    <li>No hay límite de intentos de inicio de sesión, así que la fuerza bruta solo la frena el costo de bcrypt.</li>
+    <li><code>recuperar.php</code> es solo una maqueta: no envía correos.</li>
+    <li>La confirmación de borrado usa <code>confirm()</code> de JavaScript; sin JavaScript, el borrado sigue exigiendo POST con token CSRF y el rol admin.</li>
+  </ul>
+  Se proponen como mejoras en el informe final.</div>
+
+</body>
+</html>
