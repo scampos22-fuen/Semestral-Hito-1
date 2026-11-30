@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CafeTrack — Matriz de trazabilidad (Hito #3)</title>
+<!--
+  Fuente de docs/matriz_trazabilidad_hito3.pdf. Para regenerar (desde Proyecto_Semestral):
+  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --no-pdf-header-footer
+     --print-to-pdf="docs\matriz_trazabilidad_hito3.pdf" "docs\fuentes\matriz_trazabilidad_hito3.html"
+-->
+<style>
+  @page { size: Letter; margin: 15mm 14mm; }
+  body { font-family: Calibri, "Segoe UI", Arial, sans-serif; color: #1F2937; font-size: 9.6pt; line-height: 1.35; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2px; letter-spacing: .2px; }
+  .sub { color: #1E88C8; font-weight: 700; margin: 0 0 10px; }
+  .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 24px; background: #F3F5F8; border-left: 5px solid #1E88C8; padding: 7px 12px; margin-bottom: 12px; }
+  h2 { font-size: 12pt; margin: 12px 0 6px; border-bottom: 2px solid #1E88C8; padding-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; }
+  tr { page-break-inside: avoid; }
+  th { background: #111827; color: #fff; text-align: left; padding: 6px; font-size: 8.8pt; }
+  td { border: 1px solid #D5DCE6; padding: 5px 6px; vertical-align: top; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  td.rf b { display: block; }
+  code { font-family: Consolas, monospace; font-size: 8.2pt; }
+  .ok { display: inline-block; background: #E3F7E9; color: #1B7A3E; border: 1px solid #A9DFBB; border-radius: 3px; padding: 0 5px; font-weight: 700; font-size: 8.5pt; }
+  .pend { display: inline-block; background: #FDECEA; color: #B00020; border: 1px solid #F1A9B0; border-radius: 3px; padding: 0 5px; font-weight: 700; font-size: 8.5pt; }
+  .nuevo { display: block; color: #1E88C8; font-size: 7.8pt; font-weight: 700; }
+  .ley { font-size: 8.6pt; color: #444; }
+  .ley td { border: none; padding: 1px 6px 1px 0; background: none !important; }
+</style>
+</head>
+<body>
+
+<h1>MATRIZ DE TRAZABILIDAD DE REQUERIMIENTOS</h1>
+<p class="sub">Mapeo de requerimientos, código PHP/SQL y casos de prueba — Hito #3 (Persistencia con MySQL)</p>
+
+<div class="ficha">
+  <div><b>Asignatura:</b> Desarrollo Web</div>
+  <div><b>Requerimientos mapeados:</b> 18 (10 del Hito #2 + 8 nuevos del Hito #3)</div>
+  <div><b>Estado general:</b> 17 implementados / 1 no implementado</div>
+  <div><b>Vinculación de pruebas:</b> CP01 a CP16 (<code>docs/pruebas_seguridad.pdf</code>)</div>
+</div>
+
+<h2>1. Declaración de trazabilidad</h2>
+<p>La matriz relaciona cada requerimiento funcional del Hito #1 y del Hito #2, y los nuevos requerimientos del Hito #3, con los archivos PHP y SQL que los implementan y con las pruebas que verifican su comportamiento contra la base de datos MySQL/MariaDB. El RF-10, que en el Hito #2 quedó pospuesto, ahora está implementado.</p>
+<table class="ley">
+  <tr><td><b>CPxx</b></td><td>Caso del plan de pruebas de seguridad (<code>docs/pruebas_seguridad.pdf</code>).</td></tr>
+  <tr><td><b>BS2 / BS3 / BS4</b></td><td>Pruebas registradas en la bitácora, sesiones 2, 3 y 4 (<code>docs/bitacora.md</code>).</td></tr>
+  <tr><td><b>RES</b></td><td>Prueba de respaldo y restauración (<code>docs/respaldo.md</code>).</td></tr>
+</table>
+
+<h2>2. Matriz de trazabilidad: requerimientos vs. código y pruebas</h2>
+<table>
+  <tr><th style="width:17%">REQUERIMIENTO</th><th style="width:30%">ARCHIVO / SCRIPT PHP / SQL</th><th style="width:11%">CASOS DE PRUEBA</th><th style="width:11%">ESTADO</th><th>OBSERVACIÓN / JUSTIFICACIÓN</th></tr>
+
+  <tr><td class="rf"><b>RF-01</b>Inicio de sesión y autenticación</td><td><code>login.php</code>, <code>procesar_login.php</code>, <code>clases/UsuarioBD.php</code></td><td>CP01, CP02, CP12</td><td><span class="ok">Implementado</span></td><td>Usuario buscado en MySQL con sentencia preparada; <code>password_verify()</code>; mensaje genérico; <code>session_regenerate_id(true)</code>.</td></tr>
+
+  <tr><td class="rf"><b>RF-02</b>Registro de nuevos usuarios</td><td><code>registro.php</code>, <code>procesar_registro.php</code>, <code>clases/UsuarioBD.php</code>, <code>clases/Validador.php</code></td><td>CP12, CP13</td><td><span class="ok">Implementado</span></td><td>Inserción real en <code>usuarios</code> con <code>password_hash()</code>. El rol siempre es <code>usuario</code>: se ignora cualquier rol enviado.</td></tr>
+
+  <tr><td class="rf"><b>RF-03</b>Gestión de la entidad principal (pedidos)</td><td><code>principal-formulario.php</code>, <code>procesar_principal.php</code>, <code>principal-detalle.php</code>, <code>procesar-eliminar-pedido.php</code>, <code>clases/Pedido.php</code>, <code>clases/PedidoBD.php</code></td><td>CP05, CP10, CP11, CP14, BS2</td><td><span class="ok">Implementado</span></td><td>CRUD completo contra MySQL. El detalle de cada pedido se guarda en la tabla N:M <code>pedido_detalle</code>.</td></tr>
+
+  <tr><td class="rf"><b>RF-04</b>Gestión de la entidad secundaria (productos)</td><td><code>productos-listado.php</code>, <code>secundaria-formulario.php</code>, <code>procesar-secundaria.php</code>, <code>procesar-eliminar-producto.php</code>, <code>clases/Producto.php</code>, <code>clases/ProductoBD.php</code>, <code>clases/Categoria.php</code></td><td>CP04, CP09, BS2, BS4</td><td><span class="ok">Implementado</span></td><td>CRUD solo para admin. El listado usa JOIN con <code>categorias</code>. Si el producto tiene pedidos, se muestra un mensaje amigable en lugar del error de la FK.</td></tr>
+
+  <tr><td class="rf"><b>RF-05</b>Catálogo tabulado y paginación</td><td><code>principal-listado.php</code>, <code>includes/tabla_pedidos.php</code>, <code>includes/funciones.php</code> (<code>calcular_paginacion</code>), <code>PedidoBD::buscar()</code></td><td>CP14, BS4</td><td><span class="ok">Implementado</span></td><td>5 registros por página con <code>LIMIT</code>/<code>OFFSET</code> enlazados como <code>PDO::PARAM_INT</code>. Una página inválida se ajusta. Reemplaza a <code>config/datos_demo.php</code>.</td></tr>
+
+  <tr><td class="rf"><b>RF-06</b>Búsqueda y filtros combinados</td><td><code>buscar.php</code>, <code>filtrar.php</code>, <code>PedidoBD::contar()</code> / <code>buscar()</code></td><td>CP03, CP07, BS4</td><td><span class="ok">Implementado</span></td><td>El texto va por <code>LIKE</code> preparado, con <code>%</code> y <code>_</code> escapados. Modalidad y estado se validan con lista blanca. Requiere sesión y el cliente solo ve sus pedidos.</td></tr>
+
+  <tr><td class="rf"><b>RF-07</b>Navegación dinámica y control de acceso por rol</td><td><code>includes/menu.php</code>, <code>includes/seguridad.php</code> (<code>requerir_rol</code>), <code>includes/encabezado.php</code></td><td>CP08, CP09</td><td><span class="ok">Implementado</span></td><td>El menú cambia según el rol, y además cada página verifica el rol en el servidor: sin sesión redirige al login; con rol insuficiente responde 403.</td></tr>
+
+  <tr><td class="rf"><b>RF-08</b>Regla de negocio personalizada y campo especial</td><td><code>clases/Pedido.php</code>, <code>procesar_principal.php</code>, <code>sql/schema.sql</code> (<code>CHECK</code>), <code>sql/procedimientos.sql</code></td><td>CP14, BS2, BS3</td><td><span class="ok">Implementado</span></td><td>Hora de retiro entre 07:00 y 16:00 y de 1 a 5 unidades. Modalidad <em>Para llevar</em> exige teléfono y <em>Local</em> exige mesa. Validado en PHP, en los <code>CHECK</code> y en el procedimiento.</td></tr>
+
+  <tr><td class="rf"><b>RF-09</b>Regla de negocio dictada (Semana 11)</td><td>N/A (no se programó)</td><td>N/A</td><td><span class="pend">No implementado</span></td><td>La regla dictada en la semana 11 (monto mínimo para categoría Premium) no se llegó a programar. La matriz del Hito #2 la marcó como implementada por error; aquí se corrige. Queda como mejora pendiente.</td></tr>
+
+  <tr><td class="rf"><b>RF-10</b>Persistencia en base de datos MySQL</td><td><code>clases/Conexion.php</code>, <code>config/config.example.php</code>, <code>sql/schema.sql</code>, <code>sql/seed.sql</code>, <code>sql/usuario.sql</code></td><td>CP15, CP16, RES</td><td><span class="ok">Implementado</span></td><td>Pospuesto en el Hito #2 y cumplido ahora: 7 tablas en 3FN, los 5 registros semilla y conexión PDO con el usuario de mínimo privilegio <code>cafetrack_app</code>.</td></tr>
+
+  <tr><td class="rf"><b>RF-11</b> <span class="nuevo">NUEVO H3</span>Prevención de inyección SQL</td><td><code>clases/*BD.php</code>, <code>clases/Conexion.php</code> (<code>EMULATE_PREPARES=false</code>), <code>ProductoBD::ORDENES</code></td><td>CP01–CP04</td><td><span class="ok">Implementado</span></td><td>24 sentencias preparadas y ninguna concatenada. <code>ORDER BY</code> por lista blanca.</td></tr>
+
+  <tr><td class="rf"><b>RF-12</b> <span class="nuevo">NUEVO H3</span>Prevención de XSS</td><td><code>includes/funciones.php</code> (<code>sanear</code>), todas las vistas</td><td>CP05, CP06, CP07</td><td><span class="ok">Implementado</span></td><td><code>&lt;u&gt;Café&lt;/u&gt; Express S.A.</code> y <code>&lt;script&gt;</code> se muestran como texto plano.</td></tr>
+
+  <tr><td class="rf"><b>RF-13</b> <span class="nuevo">NUEVO H3</span>CSRF y eliminación segura</td><td><code>includes/csrf.php</code>, <code>includes/seguridad.php</code> (<code>exigir_post</code>), <code>procesar-eliminar-*.php</code></td><td>CP10, CP11</td><td><span class="ok">Implementado</span></td><td>Borrar solo por POST con confirmación y token. Por GET responde 405 y no borra nada.</td></tr>
+
+  <tr><td class="rf"><b>RF-14</b> <span class="nuevo">NUEVO H3</span>Auditoría de acciones</td><td><code>clases/Auditoria.php</code>, <code>auditoria.php</code>, tabla <code>auditoria</code></td><td>BS3</td><td><span class="ok">Implementado</span></td><td>Registra quién, qué y cuándo: altas, cambios, bajas, inicios de sesión y fallos. Solo el admin la consulta.</td></tr>
+
+  <tr><td class="rf"><b>RF-15</b> <span class="nuevo">NUEVO H3</span>Procedimientos almacenados y transacción</td><td><code>sql/procedimientos.sql</code>, <code>PedidoBD::insertar()</code>, <code>reporte.php</code></td><td>BS3, RES</td><td><span class="ok">Implementado</span></td><td><code>sp_registrar_pedido</code> usa <code>START TRANSACTION</code>/<code>COMMIT</code>/<code>ROLLBACK</code> y <code>FOR UPDATE</code>. <code>sp_resumen_ventas</code> genera el reporte por fechas. Ambos se invocan con <code>CALL</code> preparado.</td></tr>
+
+  <tr><td class="rf"><b>RF-16</b> <span class="nuevo">NUEVO H3</span>Cambio de requerimiento (Semana 15): prioridad urgente</td><td><code>sql/schema.sql</code> (<code>ALTER TABLE</code>), <code>sql/cambio_requerimiento.sql</code>, <code>sql/seed.sql</code>, <code>PedidoBD::colaCocina()</code>, <code>panel.php</code></td><td>CP06, BS3, RES</td><td><span class="ok">Implementado</span></td><td>Prueba obligatoria: el urgente de las 13:30 (PED-3103) aparece antes que el normal de las 11:45 (PED-3102).</td></tr>
+
+  <tr><td class="rf"><b>RF-17</b> <span class="nuevo">NUEVO H3</span>Respaldo y restauración</td><td><code>docs/respaldo.md</code></td><td>RES</td><td><span class="ok">Implementado</span></td><td><code>mysqldump</code> con <code>--routines</code>, luego <code>DROP DATABASE</code>, restauración y verificación de conteos, tildes y procedimientos.</td></tr>
+
+  <tr><td class="rf"><b>RF-18</b> <span class="nuevo">NUEVO H3</span>Manejo de errores sin datos técnicos</td><td><code>includes/errores.php</code>, <code>clases/Conexion.php</code></td><td>CP14, CP15, BS4</td><td><span class="ok">Implementado</span></td><td>No se muestra ningún Warning ni error SQL en pantalla. Si MySQL cae, aparece una página 503 genérica y el detalle queda en <code>error_log</code>.</td></tr>
+</table>
+
+</body>
+</html>
